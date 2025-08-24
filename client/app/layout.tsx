@@ -42,7 +42,7 @@ html {
 }
         `}</style>
       </head>
-      <body className={`${figtree.variable} ${instrumentSerif.variable}`}>
+      <body className={`${figtree.variable} ${instrumentSerif.variable} bg-black`}>
         {children}
       </body>
     </html>

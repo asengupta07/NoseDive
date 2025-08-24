@@ -62,6 +62,12 @@ export default function NoseDiveLanding() {
             >
               Join Beta
             </a>
+            <a
+              href="/chat"
+              className="px-12 py-5 rounded-full bg-transparent border border-white/30 text-white font-normal text-lg transition-all duration-200 hover:bg-white/10 hover:border-white/50 cursor-pointer inline-block"
+            >
+              Try AI Chat
+            </a>
           </div>
         </div>
       </main>
