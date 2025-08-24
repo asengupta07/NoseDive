@@ -1,125 +1,75 @@
 "use client";
 
 import { useState } from "react";
-import { Target, Lightbulb } from "lucide-react";
+import { Wallet, Copy, Check, AlertTriangle, Shield, Download } from "lucide-react";
 
 interface OnboardingStep6Props {
-  interests: string[];
-  onInterestsChange: (interests: string[]) => void;
+  wallet: { address: string; privateKey: string } | null;
   onNext: () => void;
   onBack: () => void;
 }
 
-const AVAILABLE_INTERESTS = [
-  // Web3 & Blockchain
-  "DeFi",
-  "NFTs",
-  "DAO",
-  "Smart Contracts",
-  "Layer 2",
-  "Cross-chain",
-  "Web3 Gaming",
-  "Metaverse",
-  // Technology
-  "AI/ML",
-  "Cybersecurity",
-  "Cloud Computing",
-  "Mobile Development",
-  "Web Development",
-  "DevOps",
-  // Finance
-  "Trading",
-  "Investing",
-  "Cryptocurrency",
-  "Traditional Finance",
-  "Fintech",
-  "Economics",
-  // Creative
-  "Art",
-  "Music",
-  "Design",
-  "Photography",
-  "Video Production",
-  "Writing",
-  "Podcasting",
-  // Business
-  "Entrepreneurship",
-  "Startups",
-  "Marketing",
-  "Sales",
-  "Product Management",
-  "Consulting",
-  // Social Impact
-  "Sustainability",
-  "Social Justice",
-  "Education",
-  "Healthcare",
-  "Non-profit",
-  "Volunteering",
-  // Lifestyle
-  "Fitness",
-  "Travel",
-  "Cooking",
-  "Reading",
-  "Gaming",
-  "Sports",
-  "Fashion",
-  "Beauty",
-  // Academic
-  "Research",
-  "Mathematics",
-  "Physics",
-  "Biology",
-  "Chemistry",
-  "Psychology",
-  "Philosophy",
-  // Entertainment
-  "Movies",
-  "TV Shows",
-  "Anime",
-  "Comics",
-  "Gaming",
-  "Streaming",
-  "Social Media",
-  // Professional
-  "Networking",
-  "Mentorship",
-  "Career Development",
-  "Leadership",
-  "Public Speaking",
-  "Workshops",
-];
-
 export default function OnboardingStep6({
-  interests,
-  onInterestsChange,
+  wallet,
   onNext,
   onBack,
 }: OnboardingStep6Props) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const minInterests = 3;
-  const maxInterests = 10;
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [hasConfirmed, setHasConfirmed] = useState(false);
 
-  const filteredInterests = AVAILABLE_INTERESTS.filter((interest) =>
-    interest.toLowerCase().includes(searchTerm.toLowerCase()),
-  );
-
-  const toggleInterest = (interest: string) => {
-    if (interests.includes(interest)) {
-      onInterestsChange(interests.filter((i) => i !== interest));
-    } else if (interests.length < maxInterests) {
-      onInterestsChange([...interests, interest]);
+  const copyToClipboard = async (text: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (error) {
+      console.error('Failed to copy:', error);
     }
+  };
+
+  const downloadWalletInfo = () => {
+    if (!wallet) return;
+    
+    const walletInfo = `NoseDive Wallet Information
+
+Wallet Address: ${wallet.address}
+Private Key: ${wallet.privateKey}
+
+⚠️  IMPORTANT SECURITY NOTICE ⚠️
+- Never share your private key with anyone
+- Store this information securely
+- Make multiple backups in different locations
+- This private key controls your wallet and funds
+- If lost, your funds cannot be recovered
+
+Generated on: ${new Date().toLocaleString()}
+`;
+
+    const blob = new Blob([walletInfo], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nosedive-wallet-backup.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (interests.length >= minInterests) {
+    if (hasConfirmed) {
       onNext();
     }
   };
 
-  const isFormValid = interests.length >= minInterests;
+  if (!wallet) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center">
+        <p className="text-white/70">No wallet information available.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col">
@@ -127,141 +77,114 @@ export default function OnboardingStep6({
       <div className="flex-1 overflow-y-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-purple-400/20 to-purple-600/20 backdrop-blur-sm border border-purple-400/30 flex items-center justify-center">
-            <Target className="w-8 h-8 text-purple-400" />
+          <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-green-400/20 to-green-600/20 backdrop-blur-sm border border-green-400/30 flex items-center justify-center">
+            <Shield className="w-8 h-8 text-green-400" />
           </div>
           <div>
             <h1 className="text-3xl font-light text-white mb-2">
-              What Interests You?
+              Secure Your Wallet
             </h1>
             <p className="text-white/60 font-light leading-relaxed">
-              Select your interests to help us personalize your experience and
-              connect you with like-minded people
+              Save your wallet information securely. You'll need this to access your funds.
             </p>
           </div>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Search */}
+        {/* Wallet Information */}
+        <div className="space-y-6">
+          {/* Wallet Address */}
           <div className="space-y-2">
-            <label
-              htmlFor="search"
-              className="block text-white/80 text-sm font-light"
-            >
-              Search interests
+            <label className="block text-white/80 text-sm font-light">
+              Wallet Address
             </label>
-            <input
-              id="search"
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl text-white placeholder-white/30 font-light transition-all duration-300 focus:outline-none focus:border-purple-400/50 focus:bg-white/10 focus:ring-2 focus:ring-purple-400/20"
-              placeholder="Search for interests..."
-            />
-          </div>
-
-          {/* Selected Interests */}
-          {interests.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <h3 className="text-white/80 text-sm font-medium">
-                  Selected ({interests.length}/{maxInterests})
-                </h3>
-                {interests.length >= minInterests && (
-                  <span className="text-green-400 text-sm">
-                    ✓ Minimum reached
-                  </span>
+            <div className="relative">
+              <div className="w-full pl-4 pr-12 py-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl text-white font-mono text-sm break-all">
+                {wallet.address}
+              </div>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(wallet.address, 'address')}
+                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white/40 hover:text-white/60 transition-colors"
+              >
+                {copiedField === 'address' ? (
+                  <Check className="w-5 h-5 text-green-400" />
+                ) : (
+                  <Copy className="w-5 h-5" />
                 )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {interests.map((interest) => (
-                  <button
-                    key={interest}
-                    type="button"
-                    onClick={() => toggleInterest(interest)}
-                    className="px-4 py-2 rounded-full bg-gradient-to-r from-purple-500 to-purple-600 text-white text-sm font-medium transition-all duration-300 hover:from-purple-600 hover:to-purple-700 transform hover:scale-105 flex items-center space-x-2"
-                  >
-                    <span>{interest}</span>
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Available Interests */}
-          <div className="space-y-3">
-            <h3 className="text-white/80 text-sm font-medium">
-              Available Interests ({filteredInterests.length})
-            </h3>
-            <div className="max-h-64 overflow-y-auto space-y-2">
-              {filteredInterests.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredInterests.map((interest) => (
-                    <button
-                      key={interest}
-                      type="button"
-                      onClick={() => toggleInterest(interest)}
-                      disabled={
-                        interests.length >= maxInterests &&
-                        !interests.includes(interest)
-                      }
-                      className={`px-4 py-3 rounded-xl text-left transition-all duration-300 ${
-                        interests.includes(interest)
-                          ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
-                          : interests.length >= maxInterests
-                            ? "bg-white/5 text-white/30 cursor-not-allowed"
-                            : "bg-white/5 backdrop-blur-sm border border-white/10 text-white hover:bg-white/10 hover:border-white/20"
-                      }`}
-                    >
-                      <span className="text-sm font-medium">{interest}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-white/40 text-sm">
-                    No interests found matching "{searchTerm}"
-                  </p>
-                </div>
-              )}
+              </button>
             </div>
           </div>
 
-          {/* Progress Indicator */}
+          {/* Private Key */}
           <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <span className="text-white/60 text-sm">Progress</span>
-              <span className="text-white/80 text-sm font-medium">
-                {interests.length}/{maxInterests} selected
-              </span>
+            <label className="block text-white/80 text-sm font-light">
+              Private Key
+            </label>
+            <div className="relative">
+              <div className="w-full pl-4 pr-12 py-4 bg-red-400/10 backdrop-blur-sm border border-red-400/20 rounded-xl text-white font-mono text-sm break-all">
+                {wallet.privateKey}
+              </div>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(wallet.privateKey, 'privateKey')}
+                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white/40 hover:text-white/60 transition-colors"
+              >
+                {copiedField === 'privateKey' ? (
+                  <Check className="w-5 h-5 text-green-400" />
+                ) : (
+                  <Copy className="w-5 h-5" />
+                )}
+              </button>
             </div>
-            <div className="w-full bg-white/10 rounded-full h-2">
-              <div
-                className="bg-gradient-to-r from-purple-400 to-purple-600 h-2 rounded-full transition-all duration-300"
-                style={{ width: `${(interests.length / maxInterests) * 100}%` }}
-              />
-            </div>
-            {interests.length < minInterests && (
-              <p className="text-red-400 text-sm font-light">
-                Please select at least {minInterests} interests to continue
-              </p>
-            )}
           </div>
-        </form>
+
+          {/* Download Button */}
+          <button
+            type="button"
+            onClick={downloadWalletInfo}
+            className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-medium transition-all duration-300 hover:from-blue-600 hover:to-blue-700 shadow-lg shadow-blue-500/25 transform hover:scale-[1.02] flex items-center justify-center gap-2"
+          >
+            <Download className="w-5 h-5" />
+            Download Wallet Backup
+          </button>
+        </div>
+
+        {/* Security Warning */}
+        <div className="p-6 bg-red-400/10 border border-red-400/20 rounded-xl">
+          <h3 className="text-red-400 text-lg font-medium mb-4 flex items-center gap-2">
+            <AlertTriangle className="w-6 h-6 text-red-400" />
+            ⚠️ CRITICAL SECURITY WARNING ⚠️
+          </h3>
+          <div className="space-y-3 text-white/90">
+            <p className="font-medium">Your private key is the ONLY way to access your wallet and funds.</p>
+            <ul className="space-y-2 text-sm">
+              <li>• <strong>NEVER</strong> share your private key with anyone</li>
+              <li>• <strong>NEVER</strong> enter it on any website</li>
+              <li>• <strong>ALWAYS</strong> store it securely offline</li>
+              <li>• <strong>MAKE MULTIPLE BACKUPS</strong> in different locations</li>
+              <li>• <strong>IF LOST</strong>, your funds cannot be recovered</li>
+            </ul>
+            <p className="text-red-400 font-medium mt-4">
+              This is your responsibility. NoseDive cannot recover lost private keys.
+            </p>
+          </div>
+        </div>
+
+        {/* Confirmation Checkbox */}
+        <div className="space-y-4">
+          <div className="flex items-start space-x-3">
+            <input
+              type="checkbox"
+              id="confirmBackup"
+              checked={hasConfirmed}
+              onChange={(e) => setHasConfirmed(e.target.checked)}
+              className="mt-1 w-5 h-5 text-purple-600 bg-white/5 border-white/20 rounded focus:ring-purple-500 focus:ring-2"
+            />
+            <label htmlFor="confirmBackup" className="text-white/90 text-sm leading-relaxed">
+              I understand that I am responsible for securing my private key. I have saved it securely and understand that if I lose it, I will lose access to my wallet and funds permanently.
+            </label>
+          </div>
+        </div>
       </div>
 
       {/* Fixed Bottom Section */}
@@ -277,25 +200,25 @@ export default function OnboardingStep6({
           </button>
           <button
             type="submit"
-            disabled={!isFormValid}
+            disabled={!hasConfirmed}
             onClick={handleSubmit}
             className="flex-1 py-4 px-6 rounded-xl bg-gradient-to-r from-purple-500 to-purple-600 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed enabled:hover:from-purple-600 enabled:hover:to-purple-700 enabled:shadow-lg enabled:shadow-purple-500/25 enabled:transform enabled:hover:scale-[1.02]"
           >
-            Continue
+            I've Secured My Wallet
           </button>
         </div>
 
-        {/* Tips */}
+        {/* Additional Security Tips */}
         <div className="p-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl">
           <h3 className="text-white/80 text-sm font-medium mb-2 flex items-center gap-2">
-            <Lightbulb className="w-4 h-4 text-yellow-400" />
-            Tips:
+            <Shield className="w-4 h-4 text-green-400" />
+            Security Best Practices:
           </h3>
           <ul className="text-white/60 text-sm space-y-1">
-            <li>• Select 3-10 interests that best describe you</li>
-            <li>• We'll use these to suggest relevant content and people</li>
-            <li>• You can always update your interests later</li>
-            <li>• More specific interests help with better recommendations</li>
+            <li>• Store private key in a password manager</li>
+            <li>• Write it down and store in a safe deposit box</li>
+            <li>• Use hardware wallets for large amounts</li>
+            <li>• Never store it on cloud services</li>
           </ul>
         </div>
       </div>

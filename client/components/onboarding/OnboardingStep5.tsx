@@ -8,7 +8,7 @@ interface OnboardingStep5Props {
   privateKey: string;
   onWalletTypeChange: (type: "create" | "import") => void;
   onPrivateKeyChange: (key: string) => void;
-  onNext: () => void;
+  onNext: (wallet?: { address: string; privateKey: string }) => void;
   onBack: () => void;
 }
 
@@ -58,15 +58,23 @@ export default function OnboardingStep5({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isValid) {
-      onNext();
+      if (walletType === "create" && privateKey) {
+        // For create mode, generate the wallet and pass it to next step
+        const { generateNewWallet: generateWallet } = require('@/lib/wallet');
+        const wallet = generateWallet();
+        onNext(wallet);
+      } else {
+        // For import mode, just proceed
+        onNext();
+      }
     }
   };
 
   const generateNewWallet = () => {
-    // In a real app, this would generate a new wallet
-    const mockPrivateKey =
-      "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
-    onPrivateKeyChange(mockPrivateKey);
+    // Generate a real wallet
+    const { generateNewWallet: generateWallet } = require('@/lib/wallet');
+    const wallet = generateWallet();
+    onPrivateKeyChange(wallet.privateKey);
     setIsValid(true);
     setError("");
   };

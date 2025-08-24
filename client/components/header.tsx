@@ -1,6 +1,12 @@
 "use client";
 
+import { useUser } from "@/lib/user-context";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { LogOut, User } from "lucide-react";
+
 export default function Header() {
+  const { user, setUser } = useUser();
   return (
     <header className="relative z-20 flex items-center justify-between p-8">
       {/* Logo */}
@@ -39,13 +45,36 @@ export default function Header() {
         </a>
       </nav>
 
-      {/* Get Started Button */}
-      <a
-        href="/feed"
-        className="px-8 py-3 rounded-full bg-white text-black font-normal text-base transition-all duration-300 hover:bg-white/90 cursor-pointer h-12 flex items-center"
-      >
-        Get Started
-      </a>
+      {/* User Menu or Get Started Button */}
+      {user ? (
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <Avatar className="w-8 h-8 ring-2 ring-white/10">
+              <AvatarFallback className="bg-white/10 text-white text-sm">
+                {user.handle ? user.handle.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-white/80 text-sm font-light">
+              @{user.handle}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setUser(null)}
+            className="text-white/60 hover:text-white hover:bg-white/10"
+          >
+            <LogOut className="w-4 h-4" />
+          </Button>
+        </div>
+      ) : (
+        <a
+          href="/onboarding"
+          className="px-8 py-3 rounded-full bg-white text-black font-normal text-base transition-all duration-300 hover:bg-white/90 cursor-pointer h-12 flex items-center"
+        >
+          Get Started
+        </a>
+      )}
     </header>
   );
 }

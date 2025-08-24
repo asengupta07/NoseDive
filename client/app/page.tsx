@@ -1,10 +1,27 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Header from "@/components/header";
 import PulsingCircle from "@/components/pulsing-circle";
 import DarkVeil from "@/components/DarkVeil/DarkVeil";
+import { useUser } from "@/lib/user-context";
 
 export default function NoseDiveLanding() {
+  const router = useRouter();
+  const { user, isInitialized } = useUser();
+
+  // Redirect users based on their status
+  useEffect(() => {
+    if (isInitialized) {
+      if (user?.isOnboarded) {
+        router.push('/feed');
+      } else if (user && !user.isOnboarded) {
+        router.push('/onboarding');
+      }
+    }
+  }, [isInitialized, user, router]);
+
   return (
     <>
       <div

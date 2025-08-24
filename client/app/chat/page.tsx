@@ -1,12 +1,15 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { useUser } from "@/lib/user-context"
+import { ChatService, ChatMessage } from "@/lib/chat-service"
 import { 
   Send, 
   Mic, 
@@ -32,16 +35,10 @@ import {
 import DarkVeil from "@/components/DarkVeil/DarkVeil"
 import Orb from "@/components/Orb/Orb"
 
-interface Message {
-  id: string
-  content: string
-  role: 'user' | 'assistant'
-  timestamp: Date
-  isTyping?: boolean
-}
-
 export default function AIChatPage() {
-  const [messages, setMessages] = useState<Message[]>([])
+  const router = useRouter();
+  const { user, isInitialized } = useUser();
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputMessage, setInputMessage] = useState("")
   const [isVoiceMode, setIsVoiceMode] = useState(false)
   const [isListening, setIsListening] = useState(false)
@@ -49,6 +46,7 @@ export default function AIChatPage() {
   const [isMuted, setIsMuted] = useState(false)
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
   const [showWelcome, setShowWelcome] = useState(true)
+  const [currentAIResponse, setCurrentAIResponse] = useState("")
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -60,10 +58,17 @@ export default function AIChatPage() {
     scrollToBottom()
   }, [messages])
 
-  const handleSendMessage = async () => {
-    if (!inputMessage.trim()) return
+  // Check if user is onboarded
+  useEffect(() => {
+    if (isInitialized && !user?.isOnboarded) {
+      router.push('/onboarding');
+    }
+  }, [isInitialized, user, router]);
 
-    const userMessage: Message = {
+  const handleSendMessage = async () => {
+    if (!inputMessage.trim() || !user?.privateKey) return
+
+    const userMessage: ChatMessage = {
       id: Date.now().toString(),
       content: inputMessage,
       role: 'user',
@@ -74,18 +79,64 @@ export default function AIChatPage() {
     setInputMessage("")
     setIsGenerating(true)
     setShowWelcome(false)
+    setCurrentAIResponse("")
 
-    // Simulate AI response
-    setTimeout(() => {
-      const aiMessage: Message = {
+    try {
+      // Send message to AI agent
+      const stream = await ChatService.sendMessage([...messages, userMessage], user.privateKey);
+      
+      if (stream) {
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        let fullResponse = "";
+        
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          const chunk = decoder.decode(value);
+          const lines = chunk.split('\n').filter(line => line.trim());
+          
+          for (const line of lines) {
+            console.log('Processing line:', line); // Debug log
+            const parsed = ChatService.parseStreamChunk(line);
+            if (parsed && parsed.agent?.messages) {
+              const lastMessage = parsed.agent.messages[parsed.agent.messages.length - 1];
+              console.log('Last message:', lastMessage); // Debug log
+              if (lastMessage?.kwargs?.content) {
+                const newContent = lastMessage.kwargs.content;
+                console.log('New content:', newContent); // Debug log
+                fullResponse += newContent;
+                setCurrentAIResponse(fullResponse);
+              }
+            }
+          }
+        }
+        
+        // Add the complete AI response to messages
+        if (fullResponse) {
+          const aiMessage: ChatMessage = {
+            id: (Date.now() + 1).toString(),
+            content: fullResponse,
+            role: 'assistant',
+            timestamp: new Date()
+          }
+          setMessages(prev => [...prev, aiMessage])
+          setCurrentAIResponse("")
+        }
+      }
+    } catch (error) {
+      console.error('Error sending message:', error);
+      const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
-        content: "This is a simulated AI response. In a real implementation, this would be the actual AI response from your chosen model. The response would be generated based on the user's input and the conversation context.",
+        content: "Sorry, I encountered an error while processing your request. Please try again.",
         role: 'assistant',
         timestamp: new Date()
       }
-      setMessages(prev => [...prev, aiMessage])
+      setMessages(prev => [...prev, errorMessage])
+    } finally {
       setIsGenerating(false)
-    }, 2000)
+    }
   }
 
   const handleVoiceToggle = () => {
@@ -356,14 +407,30 @@ export default function AIChatPage() {
                   </Avatar>
                   <Card className="bg-white/5 border-white/10 backdrop-blur-xl">
                     <CardContent className="p-4">
-                      <div className="flex items-center gap-2">
-                        <div className="flex gap-1">
-                          <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                          <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                          <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                      {currentAIResponse ? (
+                        <div className="space-y-2">
+                          <p className="text-white/90 leading-relaxed whitespace-pre-wrap">
+                            {currentAIResponse}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <div className="flex gap-1">
+                              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                            </div>
+                            <span className="text-white/70 text-sm">AI is typing...</span>
+                          </div>
                         </div>
-                        <span className="text-white/70 text-sm">AI is thinking...</span>
-                      </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1">
+                            <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                            <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                            <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                          </div>
+                          <span className="text-white/70 text-sm">AI is thinking...</span>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </div>

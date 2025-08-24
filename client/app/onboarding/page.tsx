@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import OnboardingStep1 from "@/components/onboarding/OnboardingStep1";
 import OnboardingStep2 from "@/components/onboarding/OnboardingStep2";
 import OnboardingStep3 from "@/components/onboarding/OnboardingStep3";
@@ -8,10 +9,17 @@ import OnboardingStep4 from "@/components/onboarding/OnboardingStep4";
 import OnboardingStep5 from "@/components/onboarding/OnboardingStep5";
 import OnboardingStep6 from "@/components/onboarding/OnboardingStep6";
 import OnboardingStep7 from "@/components/onboarding/OnboardingStep7";
+import OnboardingStep8 from "@/components/onboarding/OnboardingStep8";
 import DarkVeil from "@/components/DarkVeil/DarkVeil";
+import { useUser } from "@/lib/user-context";
+import { ChatService } from "@/lib/chat-service";
 
 export default function OnboardingPage() {
+  const router = useRouter();
+  const { user, setUser, updateUserProfile, createWallet, isInitialized } = useUser();
   const [currentStep, setCurrentStep] = useState(1);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [generatedWallet, setGeneratedWallet] = useState<{ address: string; privateKey: string } | null>(null);
   const [formData, setFormData] = useState({
     handle: "",
     password: "",
@@ -24,13 +32,59 @@ export default function OnboardingPage() {
     suggestedFollows: [] as string[],
   });
 
+  // Check if user is already onboarded
+  useEffect(() => {
+    if (isInitialized && user?.isOnboarded) {
+      router.push('/feed');
+    }
+  }, [isInitialized, user, router]);
+
   const updateFormData = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const nextStep = () => {
-    if (currentStep < 7) {
+    if (currentStep < 8) {
       setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const handleOnboardingComplete = async () => {
+    setIsCompleting(true);
+    try {
+      // Create wallet if not already created
+      if (!user?.privateKey) {
+        createWallet();
+      }
+
+      // Create user profile
+      const userProfile = {
+        handle: formData.handle,
+        bio: formData.bio,
+        profilePic: formData.profilePic,
+        interests: formData.interests,
+        suggestedFollows: formData.suggestedFollows,
+        walletAddress: user?.walletAddress || "",
+        privateKey: user?.privateKey || formData.privateKey,
+        isOnboarded: true,
+      };
+
+      // Save user profile
+      setUser(userProfile);
+
+      // Initialize AI agent
+      if (userProfile.privateKey) {
+        const agentResult = await ChatService.initializeAgent(userProfile.privateKey);
+        if (!agentResult.success) {
+          console.warn('Failed to initialize AI agent:', agentResult.error);
+        }
+      }
+
+      // Redirect to feed
+      router.push('/feed');
+    } catch (error) {
+      console.error('Error completing onboarding:', error);
+      setIsCompleting(false);
     }
   };
 
@@ -38,6 +92,11 @@ export default function OnboardingPage() {
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
     }
+  };
+
+  const handleWalletGenerated = (wallet: { address: string; privateKey: string }) => {
+    setGeneratedWallet(wallet);
+    nextStep();
   };
 
   const renderStep = () => {
@@ -88,15 +147,14 @@ export default function OnboardingPage() {
             privateKey={formData.privateKey}
             onWalletTypeChange={(value) => updateFormData("walletType", value)}
             onPrivateKeyChange={(value) => updateFormData("privateKey", value)}
-            onNext={nextStep}
+            onNext={handleWalletGenerated}
             onBack={prevStep}
           />
         );
       case 6:
         return (
           <OnboardingStep6
-            interests={formData.interests}
-            onInterestsChange={(value) => updateFormData("interests", value)}
+            wallet={generatedWallet}
             onNext={nextStep}
             onBack={prevStep}
           />
@@ -104,15 +162,22 @@ export default function OnboardingPage() {
       case 7:
         return (
           <OnboardingStep7
+            interests={formData.interests}
+            onInterestsChange={(value) => updateFormData("interests", value)}
+            onNext={nextStep}
+            onBack={prevStep}
+          />
+        );
+      case 8:
+        return (
+          <OnboardingStep8
             suggestedFollows={formData.suggestedFollows}
             onSuggestedFollowsChange={(value) =>
               updateFormData("suggestedFollows", value)
             }
-            onComplete={() => {
-              // Handle completion - redirect to main app
-              console.log("Onboarding complete:", formData);
-            }}
+            onComplete={handleOnboardingComplete}
             onBack={prevStep}
+            isCompleting={isCompleting}
           />
         );
       default:
@@ -147,16 +212,16 @@ export default function OnboardingPage() {
           <div className="flex-shrink-0 mb-6">
             <div className="flex justify-between items-center mb-4">
               <span className="text-white/60 text-sm font-light">
-                Step {currentStep} of 7
+                Step {currentStep} of 8
               </span>
               <span className="text-white/80 text-sm font-light">
-                {Math.round((currentStep / 7) * 100)}% Complete
+                {Math.round((currentStep / 8) * 100)}% Complete
               </span>
             </div>
             <div className="w-full bg-white/10 rounded-full h-1">
               <div
                 className="bg-gradient-to-r from-purple-400 to-purple-600 h-1 rounded-full transition-all duration-500 ease-out"
-                style={{ width: `${(currentStep / 7) * 100}%` }}
+                style={{ width: `${(currentStep / 8) * 100}%` }}
               />
             </div>
           </div>

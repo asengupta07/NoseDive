@@ -1,18 +1,29 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Heart, MessageCircle, Share, MoreHorizontal, Search, Bell, Settings, Plus, Star, TrendingUp } from "lucide-react"
+import { Heart, MessageCircle, Share, MoreHorizontal, Search, Bell, Settings, Plus, Star, TrendingUp, Bot } from "lucide-react"
 import DarkVeil from "@/components/DarkVeil/DarkVeil"
+import { useUser } from "@/lib/user-context"
 
 export default function PremiumSocialFeed() {
+  const router = useRouter();
+  const { user, isInitialized } = useUser();
   const [newPost, setNewPost] = useState("")
   const [isPostFocused, setIsPostFocused] = useState(false)
+
+  // Check if user is onboarded
+  useEffect(() => {
+    if (isInitialized && !user?.isOnboarded) {
+      router.push('/onboarding');
+    }
+  }, [isInitialized, user, router]);
 
   const posts = [
     {
@@ -103,6 +114,14 @@ export default function PremiumSocialFeed() {
                 </div>
               </div>
               <div className="flex items-center gap-4">
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="relative text-white/70 hover:text-white hover:bg-white/10"
+                  onClick={() => router.push('/chat')}
+                >
+                  <Bot className="w-5 h-5" />
+                </Button>
                 <Button variant="ghost" size="icon" className="relative text-white/70 hover:text-white hover:bg-white/10">
                   <Bell className="w-5 h-5" />
                   <div className="absolute -top-1 -right-1 w-3 h-3 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse" />
@@ -112,7 +131,9 @@ export default function PremiumSocialFeed() {
                 </Button>
                 <Avatar className="w-8 h-8 ring-2 ring-white/20">
                   <AvatarImage src="/diverse-user-avatars.png" />
-                  <AvatarFallback className="bg-white/10 text-white">You</AvatarFallback>
+                  <AvatarFallback className="bg-white/10 text-white">
+                    {user?.handle ? user.handle.charAt(0).toUpperCase() : "You"}
+                  </AvatarFallback>
                 </Avatar>
               </div>
             </div>
@@ -189,7 +210,9 @@ export default function PremiumSocialFeed() {
                   <div className="flex gap-4">
                     <Avatar className="w-10 h-10 ring-2 ring-white/10">
                       <AvatarImage src="/diverse-user-avatars.png" />
-                      <AvatarFallback className="bg-white/10 text-white">You</AvatarFallback>
+                      <AvatarFallback className="bg-white/10 text-white">
+                        {user?.handle ? user.handle.charAt(0).toUpperCase() : "You"}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
                       <Textarea
