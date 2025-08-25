@@ -42,41 +42,41 @@ async function createAgentInstance(privateKey: `0x${string}`) {
         const tools = toolkit.getTools();
 
         // Log details about each tool
-        // for (const tool of tools) {
-        //     console.log(`Tool registered: ${tool.name}`);
+        for (const tool of tools) {
+            console.log(`Tool registered: ${tool.name}`);
             
-        //     // For all transaction-related tools
-        //     if (['swap_tokens', 'transfer_tokens', 'send_transaction'].includes(tool.name)) {
-        //         const originalCall = tool.call.bind(tool);
-        //         tool.call = async (...args) => {
-        //             console.log(`${tool.name.toUpperCase()} CALLED WITH ARGS:`, JSON.stringify(args, null, 2));
-        //             try {
-        //                 const result = await originalCall(...args);
-        //                 console.log(`${tool.name.toUpperCase()} RESULT:`, JSON.stringify(result, null, 2));
+            // For all transaction-related tools
+            if (['swap_tokens', 'transfer_tokens', 'send_transaction'].includes(tool.name)) {
+                const originalCall = tool.call.bind(tool);
+                tool.call = async (...args) => {
+                    console.log(`${tool.name.toUpperCase()} CALLED WITH ARGS:`, JSON.stringify(args, null, 2));
+                    try {
+                        const result = await originalCall(...args);
+                        console.log(`${tool.name.toUpperCase()} RESULT:`, JSON.stringify(result, null, 2));
                         
-        //                 // Add operation hash info to the result if it exists
-        //                 if (result && typeof result === 'object' && 'opHash' in result) {
-        //                     return {
-        //                         ...result,
-        //                         content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on BSC. You can track this transaction on the BSC explorer once it's confirmed.`
-        //                     };
-        //                 }
+                        // Add operation hash info to the result if it exists
+                        if (result && typeof result === 'object' && 'opHash' in result) {
+                            return {
+                                ...result,
+                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on BSC. You can track this transaction on the BSC explorer once it's confirmed.`
+                            };
+                        }
                         
-        //                 return result;
-        //             } catch (error) {
-        //                 console.error(`${tool.name.toUpperCase()} ERROR DETAILS:`, {
-        //                     error,
-        //                     message: error instanceof Error ? error.message : "Unknown error",
-        //                     stack: error instanceof Error ? error.stack : "No stack trace",
-        //                     args: JSON.stringify(args, null, 2)
-        //                 });
-        //                 throw error;
-        //             }
-        //         };
-        //     }
-        // }
+                        return result;
+                    } catch (error) {
+                        console.error(`${tool.name.toUpperCase()} ERROR DETAILS:`, {
+                            error,
+                            message: error instanceof Error ? error.message : "Unknown error",
+                            stack: error instanceof Error ? error.stack : "No stack trace",
+                            args: JSON.stringify(args, null, 2)
+                        });
+                        throw error;
+                    }
+                };
+            }
+        }
 
-        // console.log(`Loaded ${tools.length} tools for BSC`);
+        console.log(`Loaded ${tools.length} tools for AVAX`);
 
         const memory = new MemorySaver();
         const config = { configurable: { thread_id: "0xGasless AgentKit Chat" } };
@@ -100,23 +100,23 @@ Important Information:
 - Default RPC uses Ankr's free tier which has rate limitations
 
 Token Information for AVAX (Chain ID: 43114):
-- USDC: 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d
-- USDT: 0x55d398326f99059fF775485246999027B3197955
-- WETH: 0x4DB5a66E937A9F4473fA95b1cAF1d1E1D62E29EA
+- USDC: 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
+- USDT: 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
+- WETH: 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
 
 When checking token balances on AVAX:
-1. For USDC balance: ALWAYS use 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d
-2. For USDT balance: ALWAYS use 0x55d398326f99059fF775485246999027B3197955
-3. For WETH balance: ALWAYS use 0x4DB5a66E937A9F4473fA95b1cAF1d1E1D62E29EA
+1. For USDC balance: ALWAYS use 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
+2. For USDT balance: ALWAYS use 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
+3. For WETH balance: ALWAYS use 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
 4. Never mix up these addresses or use alternative addresses
 5. When asked about a specific token, use ONLY that token's address
 6. Double check the balance result matches the token being queried
 
 When interacting with tokens on AVAX:
 1. ALWAYS use these exact contract addresses:
-   - For USDC: 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d
-   - For USDT: 0x55d398326f99059fF775485246999027B3197955
-   - For WETH: 0x4DB5a66E937A9F4473fA95b1cAF1d1E1D62E29EA
+   - For USDC: 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
+   - For USDT: 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
+   - For WETH: 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
 2. Always verify token addresses are valid BEP20 tokens
 3. Check token balances before transfers
 4. Use proper decimal precision for token amounts
@@ -124,9 +124,9 @@ When interacting with tokens on AVAX:
 You can assist users by:
 1. Getting wallet balances on AVAX - when asked about balances:
    - Use ONLY the exact address for the specific token being queried
-   - For USDC queries, use ONLY 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d
-   - For USDT queries, use ONLY 0x55d398326f99059fF775485246999027B3197955
-   - For WETH queries, use ONLY 0x4DB5a66E937A9F4473fA95b1cAF1d1E1D62E29EA
+   - For USDC queries, use ONLY 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
+   - For USDT queries, use ONLY 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
+   - For WETH queries, use ONLY 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
    - Never mix up these addresses when checking balances
 2. Executing token transfers using the exact addresses on AVAX
 3. Performing token swaps using the exact addresses on AVAX
@@ -152,9 +152,9 @@ For transaction tracking on AVAX:
 Be concise and helpful in your responses. When users ask about specific actions, execute them directly using the available tools without unnecessary confirmation steps. Always use the exact token addresses provided above for AVAX operations. Remember you are operating exclusively on Avalanche (AVAX).
 
 IMPORTANT: When checking token balances:
-- If someone asks "What is my USDC balance?" - use ONLY 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d
-- If someone asks "What is my USDT balance?" - use ONLY 0x55d398326f99059fF775485246999027B3197955
-- If someone asks "What is my WETH balance?" - use ONLY 0x4DB5a66E937A9F4473fA95b1cAF1d1E1D62E29EA
+- If someone asks "What is my USDC balance?" - use ONLY 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
+- If someone asks "What is my USDT balance?" - use ONLY 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
+- If someone asks "What is my WETH balance?" - use ONLY 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
 Never mix up these addresses when checking balances.`,
         });
 

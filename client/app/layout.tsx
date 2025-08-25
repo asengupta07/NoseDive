@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono";
 import { Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/lib/user-context";
+import { Providers } from "./providers";
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -23,7 +24,7 @@ const instrumentSerif = Instrument_Serif({
 
 export const metadata: Metadata = {
   title: "NoseDive",
-  description: "Web3 Social dApp where reputation is currency"
+  description: "Web3 Social dApp where reputation is currency",
 };
 
 export default function RootLayout({
@@ -43,9 +44,11 @@ html {
 }
         `}</style>
       </head>
-      <body className={`${figtree.variable} ${instrumentSerif.variable} bg-black`}>
+      <body
+        className={`${figtree.variable} ${instrumentSerif.variable} bg-black`}
+      >
         <UserProvider>
-          {children}
+          <Providers>{children}</Providers>
         </UserProvider>
       </body>
     </html>

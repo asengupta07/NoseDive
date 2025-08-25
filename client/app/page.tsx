@@ -15,9 +15,9 @@ export default function NoseDiveLanding() {
   useEffect(() => {
     if (isInitialized) {
       if (user?.isOnboarded) {
-        router.push('/feed');
+        router.push("/feed");
       } else if (user && !user.isOnboarded) {
-        router.push('/onboarding');
+        router.push("/onboarding");
       }
     }
   }, [isInitialized, user, router]);
