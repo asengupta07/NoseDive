@@ -52,9 +52,19 @@ export default function OnboardingPage() {
   const handleOnboardingComplete = async () => {
     setIsCompleting(true);
     try {
-      // Create wallet if not already created
-      if (!user?.privateKey) {
+      // Use the wallet that was generated/imported in step 5
+      let walletAddress = user?.walletAddress || "";
+      let privateKey = user?.privateKey || formData.privateKey;
+
+      // If we have a generated wallet from step 5, use that
+      if (generatedWallet) {
+        walletAddress = generatedWallet.address;
+        privateKey = generatedWallet.privateKey;
+      } else if (!privateKey) {
+        // Only generate a new wallet if none exists (fallback)
         createWallet();
+        walletAddress = user?.walletAddress || "";
+        privateKey = user?.privateKey || "";
       }
 
       // Create user profile
@@ -64,8 +74,8 @@ export default function OnboardingPage() {
         profilePic: formData.profilePic,
         interests: formData.interests,
         suggestedFollows: formData.suggestedFollows,
-        walletAddress: user?.walletAddress || "",
-        privateKey: user?.privateKey || formData.privateKey,
+        walletAddress,
+        privateKey,
         isOnboarded: true,
       };
 
@@ -94,8 +104,10 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleWalletGenerated = (wallet: { address: string; privateKey: string }) => {
-    setGeneratedWallet(wallet);
+  const handleWalletGenerated = (wallet?: { address: string; privateKey: string }) => {
+    if (wallet) {
+      setGeneratedWallet(wallet);
+    }
     nextStep();
   };
 
@@ -155,6 +167,7 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep6
             wallet={generatedWallet}
+            walletType={formData.walletType}
             onNext={nextStep}
             onBack={prevStep}
           />

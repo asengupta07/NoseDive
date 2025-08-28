@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, memo } from "react";
 import { Renderer, Program, Mesh, Triangle, Vec3 } from "ogl";
 
 interface OrbProps {
@@ -6,13 +6,15 @@ interface OrbProps {
   hoverIntensity?: number;
   rotateOnHover?: boolean;
   forceHoverState?: boolean;
+  activityLevel?: number; // 0..1 numeric control for distortion; overrides hover/force when provided
 }
 
-export default function Orb({
+function Orb({
   hue = 0,
   hoverIntensity = 0.2,
   rotateOnHover = true,
   forceHoverState = false,
+  activityLevel,
 }: OrbProps) {
   const ctnDom = useRef<HTMLDivElement>(null);
 
@@ -162,8 +164,8 @@ export default function Orb({
       float c = cos(angle);
       uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
       
-      uv.x += hover * hoverIntensity * 0.1 * sin(uv.y * 10.0 + iTime);
-      uv.y += hover * hoverIntensity * 0.1 * sin(uv.x * 10.0 + iTime);
+      uv.x += hover * hoverIntensity * 0.3 * sin(uv.y * 15.0 + iTime);
+      uv.y += hover * hoverIntensity * 0.3 * sin(uv.x * 15.0 + iTime);
       
       return draw(uv);
     }
@@ -227,6 +229,7 @@ export default function Orb({
     let lastTime = 0;
     let currentRot = 0;
     const rotationSpeed = 0.3;
+    let currentActivityLevel = activityLevel; // Track current value
 
     const handleMouseMove = (e: MouseEvent) => {
       const rect = container.getBoundingClientRect();
@@ -263,7 +266,9 @@ export default function Orb({
       program.uniforms.hue.value = hue;
       program.uniforms.hoverIntensity.value = hoverIntensity;
 
-      const effectiveHover = forceHoverState ? 1 : targetHover;
+      // Update activity level smoothly without recreating WebGL context
+      const clampedActivity = typeof currentActivityLevel === "number" ? Math.max(0, Math.min(1, currentActivityLevel)) : undefined;
+      const effectiveHover = typeof clampedActivity === "number" ? clampedActivity : (forceHoverState ? 1 : targetHover);
       program.uniforms.hover.value += (effectiveHover - program.uniforms.hover.value) * 0.1;
 
       if (rotateOnHover && effectiveHover > 0.5) {
@@ -275,15 +280,42 @@ export default function Orb({
     };
     rafId = requestAnimationFrame(update);
 
-    return () => {
+    // Store the cleanup function and animation loop reference
+    const cleanup = () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       container.removeEventListener("mousemove", handleMouseMove);
       container.removeEventListener("mouseleave", handleMouseLeave);
-      container.removeChild(gl.canvas);
+      if (container.contains(gl.canvas)) {
+        container.removeChild(gl.canvas);
+      }
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [hue, hoverIntensity, rotateOnHover, forceHoverState]);
+
+    // Store references for the activity level update effect
+    const orbData = {
+      program,
+      cleanup,
+      updateActivityLevel: (newLevel: number | undefined) => {
+        currentActivityLevel = newLevel;
+      }
+    };
+
+    // Store orb data on the container for external access
+    (container as any)._orbData = orbData;
+
+    return cleanup;
+  }, [hue, hoverIntensity, rotateOnHover, forceHoverState]); // Removed activityLevel from dependencies
+
+  // Separate effect to update activity level without recreating WebGL context
+  useEffect(() => {
+    const container = ctnDom.current;
+    if (container && (container as any)._orbData) {
+      (container as any)._orbData.updateActivityLevel(activityLevel);
+    }
+  }, [activityLevel]);
 
   return <div ref={ctnDom} className="w-full h-full" />;
 }
+
+export default memo(Orb);

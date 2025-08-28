@@ -26,11 +26,13 @@ export default function OnboardingStep5({
 
   const validatePrivateKey = (key: string) => {
     if (walletType === "import") {
+      // Remove 0x prefix if present for validation
+      const cleanKey = key.replace(/^0x/, '');
       // Basic validation for private key format (64 character hex string)
       const privateKeyRegex = /^[0-9a-fA-F]{64}$/;
-      if (!privateKeyRegex.test(key)) {
+      if (!privateKeyRegex.test(cleanKey)) {
         setError(
-          "Invalid private key format. Must be a 64-character hexadecimal string.",
+          "Invalid private key format. Must be a 64-character hexadecimal string (with or without 0x prefix).",
         );
         setIsValid(false);
       } else {
@@ -58,14 +60,21 @@ export default function OnboardingStep5({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isValid) {
-      if (walletType === "create" && privateKey) {
-        // For create mode, generate the wallet and pass it to next step
+      if (walletType === "create") {
+        // For create mode, generate a new wallet
         const { generateNewWallet: generateWallet } = require('@/lib/wallet');
         const wallet = generateWallet();
         onNext(wallet);
-      } else {
-        // For import mode, just proceed
-        onNext();
+      } else if (walletType === "import" && privateKey) {
+        // For import mode, create wallet object from the imported private key
+        const { privateKeyToAddress } = require('@/lib/wallet');
+        // Ensure private key has 0x prefix
+        const formattedPrivateKey = privateKey.startsWith('0x') ? privateKey : `0x${privateKey}`;
+        const wallet = {
+          privateKey: formattedPrivateKey,
+          address: privateKeyToAddress(formattedPrivateKey)
+        };
+        onNext(wallet);
       }
     }
   };
@@ -188,7 +197,7 @@ export default function OnboardingStep5({
                   value={privateKey}
                   onChange={(e) => handlePrivateKeyChange(e.target.value)}
                   className="w-full pl-4 pr-12 py-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl text-white placeholder-white/30 font-light transition-all duration-300 focus:outline-none focus:border-purple-400/50 focus:bg-white/10 focus:ring-2 focus:ring-purple-400/20"
-                  placeholder="Enter your 64-character private key"
+                  placeholder="Enter your 64-character private key (with or without 0x)"
                   autoComplete="off"
                 />
                 <button

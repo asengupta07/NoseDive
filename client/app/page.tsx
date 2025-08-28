@@ -70,11 +70,8 @@ export default function NoseDiveLanding() {
 
           {/* Buttons */}
           <div className="flex items-center gap-4 flex-wrap">
-            <button className="px-12 py-5 rounded-full bg-transparent border border-white/30 text-white font-normal text-lg transition-all duration-200 hover:bg-white/10 hover:border-white/50 cursor-pointer">
-              Learn More
-            </button>
             <a
-              href="/feed"
+              href="/onboarding"
               className="px-12 py-5 rounded-full bg-white text-black font-normal text-lg transition-all duration-200 hover:bg-white/90 cursor-pointer inline-block"
             >
               Join Beta

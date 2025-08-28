@@ -61,7 +61,6 @@ const AVAILABLE_INTERESTS = [
   "Travel",
   "Cooking",
   "Reading",
-  "Gaming",
   "Sports",
   "Fashion",
   "Beauty",

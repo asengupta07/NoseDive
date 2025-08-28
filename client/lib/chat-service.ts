@@ -84,4 +84,13 @@ export class ChatService {
       return null;
     }
   }
+
+  // Expose env to client for Google API key. In Next 15, use process.env.NEXT_PUBLIC_*
+  static getGoogleApiKey(): string | undefined {
+    // Prefer NEXT_PUBLIC_GEMINI_API_KEY for client-side safety
+    return (process.env.NEXT_PUBLIC_GEMINI_API_KEY as string | undefined) || (process.env.GEMINI_API_KEY as string | undefined);
+  }
+
+  // Map of voices users might pick later; default to Orus
+  static defaultVoice(): string { return "Orus"; }
 }
