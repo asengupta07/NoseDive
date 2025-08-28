@@ -6,36 +6,52 @@ import OnboardingStep1 from "@/components/onboarding/OnboardingStep1";
 import OnboardingStep2 from "@/components/onboarding/OnboardingStep2";
 import OnboardingStep3 from "@/components/onboarding/OnboardingStep3";
 import OnboardingStep4 from "@/components/onboarding/OnboardingStep4";
-import OnboardingStep5 from "@/components/onboarding/OnboardingStep5";
-import OnboardingStep6 from "@/components/onboarding/OnboardingStep6";
 import OnboardingStep7 from "@/components/onboarding/OnboardingStep7";
 import OnboardingStep8 from "@/components/onboarding/OnboardingStep8";
 import DarkVeil from "@/components/DarkVeil/DarkVeil";
 import { useUser } from "@/lib/user-context";
 import { ChatService } from "@/lib/chat-service";
+import { useForm } from "react-hook-form";
+import { Form } from "@/components/ui/form";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, setUser, updateUserProfile, createWallet, isInitialized } = useUser();
+  const { user, setUser, updateUserProfile, createWallet, isInitialized } =
+    useUser();
   const [currentStep, setCurrentStep] = useState(1);
   const [isCompleting, setIsCompleting] = useState(false);
-  const [generatedWallet, setGeneratedWallet] = useState<{ address: string; privateKey: string } | null>(null);
+  const [generatedWallet, setGeneratedWallet] = useState<{
+    address: string;
+    privateKey: string;
+  } | null>(null);
   const [formData, setFormData] = useState({
     handle: "",
-    password: "",
-    confirmPassword: "",
     bio: "",
     profilePic: null as File | null,
     walletType: "create" as "create" | "import",
     privateKey: "",
+    walletAddress: "",
     interests: [] as string[],
     suggestedFollows: [] as string[],
+  });
+
+  const form = useForm({
+    defaultValues: {
+      handle: "",
+      bio: "",
+      profilePic: null as File | null,
+      walletType: "create" as "create" | "import",
+      privateKey: "",
+      walletAddress: "",
+      interests: [] as string[],
+      suggestedFollows: [] as string[],
+    },
   });
 
   // Check if user is already onboarded
   useEffect(() => {
     if (isInitialized && user?.isOnboarded) {
-      router.push('/feed');
+      router.push("/feed");
     }
   }, [isInitialized, user, router]);
 
@@ -52,9 +68,11 @@ export default function OnboardingPage() {
   const handleOnboardingComplete = async () => {
     setIsCompleting(true);
     try {
-      // Use the wallet that was generated/imported in step 5
-      let walletAddress = user?.walletAddress || "";
-      let privateKey = user?.privateKey || formData.privateKey;
+      // Use the connected or generated wallet
+      let walletAddress =
+        form.getValues("walletAddress") || user?.walletAddress || "";
+      let privateKey =
+        user?.privateKey || form.getValues("privateKey") || formData.privateKey;
 
       // If we have a generated wallet from step 5, use that
       if (generatedWallet) {
@@ -68,32 +86,55 @@ export default function OnboardingPage() {
       }
 
       // Create user profile
+      const values = form.getValues();
       const userProfile = {
-        handle: formData.handle,
-        bio: formData.bio,
-        profilePic: formData.profilePic,
-        interests: formData.interests,
-        suggestedFollows: formData.suggestedFollows,
+        handle: values.handle || formData.handle,
+        bio: values.bio || formData.bio,
+        profilePic: values.profilePic || formData.profilePic,
+        interests: values.interests || formData.interests,
+        suggestedFollows: values.suggestedFollows || formData.suggestedFollows,
         walletAddress,
         privateKey,
         isOnboarded: true,
       };
 
-      // Save user profile
+      // Persist to DB (excluding suggested follows)
+      try {
+        await fetch("/api/onboarding", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: userProfile.handle,
+            bio: userProfile.bio,
+            profilePicUrl: null,
+            walletAddress: userProfile.walletAddress,
+            privateKey: userProfile.privateKey,
+            interests: userProfile.interests,
+          }),
+        });
+      } catch (e) {
+        console.warn("Failed to persist onboarding to DB", e);
+      }
+
+      // Save user profile locally
       setUser(userProfile);
 
       // Initialize AI agent
       if (userProfile.privateKey) {
-        const agentResult = await ChatService.initializeAgent(userProfile.privateKey);
+        const agentResult = await ChatService.initializeAgent(
+          userProfile.privateKey
+        );
         if (!agentResult.success) {
-          console.warn('Failed to initialize AI agent:', agentResult.error);
+          console.warn("Failed to initialize AI agent:", agentResult.error);
         }
       }
 
-      // Redirect to feed
-      router.push('/feed');
+      // Move to suggested follows step
+      nextStep();
     } catch (error) {
-      console.error('Error completing onboarding:', error);
+      console.error("Error completing onboarding:", error);
+      setIsCompleting(false);
+    } finally {
       setIsCompleting(false);
     }
   };
@@ -104,7 +145,10 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleWalletGenerated = (wallet?: { address: string; privateKey: string }) => {
+  const handleWalletGenerated = (wallet?: {
+    address: string;
+    privateKey: string;
+  }) => {
     if (wallet) {
       setGeneratedWallet(wallet);
     }
@@ -117,19 +161,21 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep1
             handle={formData.handle}
-            onHandleChange={(value) => updateFormData("handle", value)}
+            onHandleChange={(value) => {
+              updateFormData("handle", value);
+              form.setValue("handle", value);
+            }}
             onNext={nextStep}
           />
         );
       case 2:
         return (
           <OnboardingStep2
-            password={formData.password}
-            confirmPassword={formData.confirmPassword}
-            onPasswordChange={(value) => updateFormData("password", value)}
-            onConfirmPasswordChange={(value) =>
-              updateFormData("confirmPassword", value)
-            }
+            walletAddress={form.getValues("walletAddress")}
+            onWalletConnected={(addr) => {
+              form.setValue("walletAddress", addr);
+              updateFormData("walletAddress", addr);
+            }}
             onNext={nextStep}
             onBack={prevStep}
           />
@@ -138,7 +184,10 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep3
             bio={formData.bio}
-            onBioChange={(value) => updateFormData("bio", value)}
+            onBioChange={(value) => {
+              updateFormData("bio", value);
+              form.setValue("bio", value);
+            }}
             onNext={nextStep}
             onBack={prevStep}
           />
@@ -147,27 +196,34 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep4
             profilePic={formData.profilePic}
-            onProfilePicChange={(value) => updateFormData("profilePic", value)}
+            onProfilePicChange={(value) => {
+              updateFormData("profilePic", value);
+              form.setValue("profilePic", value);
+            }}
             onNext={nextStep}
             onBack={prevStep}
           />
         );
       case 5:
         return (
-          <OnboardingStep5
-            walletType={formData.walletType}
-            privateKey={formData.privateKey}
-            onWalletTypeChange={(value) => updateFormData("walletType", value)}
-            onPrivateKeyChange={(value) => updateFormData("privateKey", value)}
-            onNext={handleWalletGenerated}
+          <OnboardingStep7
+            interests={formData.interests}
+            onInterestsChange={(value) => {
+              updateFormData("interests", value);
+              form.setValue("interests", value);
+            }}
+            onNext={nextStep}
             onBack={prevStep}
           />
         );
       case 6:
         return (
-          <OnboardingStep6
-            wallet={generatedWallet}
-            walletType={formData.walletType}
+          <OnboardingStep7
+            interests={formData.interests}
+            onInterestsChange={(value) => {
+              updateFormData("interests", value);
+              form.setValue("interests", value);
+            }}
             onNext={nextStep}
             onBack={prevStep}
           />
@@ -176,8 +232,11 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep7
             interests={formData.interests}
-            onInterestsChange={(value) => updateFormData("interests", value)}
-            onNext={nextStep}
+            onInterestsChange={(value) => {
+              updateFormData("interests", value);
+              form.setValue("interests", value);
+            }}
+            onNext={handleOnboardingComplete}
             onBack={prevStep}
           />
         );
@@ -188,7 +247,7 @@ export default function OnboardingPage() {
             onSuggestedFollowsChange={(value) =>
               updateFormData("suggestedFollows", value)
             }
-            onComplete={handleOnboardingComplete}
+            onComplete={() => router.push("/feed")}
             onBack={prevStep}
             isCompleting={isCompleting}
           />
@@ -240,7 +299,9 @@ export default function OnboardingPage() {
           </div>
 
           {/* Step Content */}
-          <div className="flex-1 overflow-hidden">{renderStep()}</div>
+          <div className="flex-1 overflow-hidden">
+            <Form {...form}>{renderStep()}</Form>
+          </div>
         </div>
       </div>
     </>
