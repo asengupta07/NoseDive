@@ -35,7 +35,7 @@ async function createAgentInstance(privateKey: `0x${string}`) {
             privateKey,
             rpcUrl: process.env.NEXT_PUBLIC_RPC_URL as string,
             apiKey: process.env.NEXT_PUBLIC_API_KEY as string,
-            chainID: Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 56,
+            chainID: Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 43113,
         });
 
         const toolkit = new AgentkitToolkit(agentkit);
