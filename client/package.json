@@ -7,13 +7,10 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "biome check",
-    "format": "biome format --write",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
-    "prisma:studio": "prisma studio"
+    "format": "biome format --write"
   },
   "dependencies": {
-    "@0xgasless/agentkit": "^0.0.14",
+    "@0xgasless/agentkit": "^0.0.16",
     "@0xgasless/smart-account": "^0.0.13",
     "@google/genai": "^1.15.0",
     "@google/generative-ai": "^0.24.1",
@@ -35,6 +32,7 @@
     "geist": "^1.4.2",
     "lodash": "^4.17.21",
     "lucide-react": "^0.541.0",
+    "mongoose": "^8.18.0",
     "next": "15.5.0",
     "ogl": "^1.0.11",
     "react": "19.1.0",
@@ -44,8 +42,7 @@
     "tw-animate-css": "^1.3.7",
     "viem": "^2.34.0",
     "wagmi": "^2.16.5",
-    "zod": "^4.1.4",
-    "@prisma/client": "latest"
+    "zod": "^4.1.4"
   },
   "devDependencies": {
     "@biomejs/biome": "2.2.0",
@@ -54,8 +51,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "^4",
-    "typescript": "^5",
-    "prisma": "latest"
+    "typescript": "^5"
   },
   "packageManager": "pnpm@10.6.5+sha512.cdf928fca20832cd59ec53826492b7dc25dc524d4370b6b4adbf65803d32efaa6c1c88147c0ae4e8d579a6c9eec715757b50d4fa35eea179d868eada4ed043af"
 }

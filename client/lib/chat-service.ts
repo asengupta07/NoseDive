@@ -12,6 +12,18 @@ export interface ChatResponse {
 }
 
 export class ChatService {
+  // Attempt to load the agent private key from secure local storage using the user's salt
+  static async getLocalPrivateKey(encryptionSalt?: string | null): Promise<string | null> {
+    if (!encryptionSalt) return null;
+    try {
+      const { loadAgentPrivateKeyLocally } = await import('./secure-storage');
+      return await loadAgentPrivateKeyLocally(encryptionSalt);
+    } catch (e) {
+      console.error('Failed to load local private key:', e);
+      return null;
+    }
+  }
+
   private static async makeRequest(endpoint: string, data: any): Promise<Response> {
     return fetch(`/api/agent`, {
       method: 'POST',
@@ -48,6 +60,15 @@ export class ChatService {
     }
   }
 
+  static async sendMessageUsingLocalKey(
+    messages: ChatMessage[],
+    encryptionSalt?: string | null
+  ): Promise<ReadableStream<Uint8Array> | null> {
+    const privateKey = await this.getLocalPrivateKey(encryptionSalt);
+    if (!privateKey) throw new Error('Agent key missing. Please finish onboarding or re-import your key.');
+    return this.sendMessage(messages, privateKey);
+  }
+
   static async initializeAgent(privateKey: string): Promise<ChatResponse> {
     try {
       const response = await fetch('/api/agent', {
@@ -72,6 +93,12 @@ export class ChatService {
         error: error instanceof Error ? error.message : 'Unknown error' 
       };
     }
+  }
+
+  static async initializeAgentFromLocalSalt(encryptionSalt?: string | null): Promise<ChatResponse> {
+    const privateKey = await this.getLocalPrivateKey(encryptionSalt);
+    if (!privateKey) return { success: false, error: 'Agent key missing' };
+    return this.initializeAgent(privateKey);
   }
 
   static parseStreamChunk(chunk: string): any {

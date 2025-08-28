@@ -30,12 +30,20 @@ async function createAgentInstance(privateKey: `0x${string}`) {
             },
         });
 
+        // Validate env
+        const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL as string | undefined;
+        const apiKey = process.env.NEXT_PUBLIC_API_KEY as string | undefined;
+        const chainID = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 43113;
+        if (!rpcUrl || !apiKey) {
+            throw new Error("Missing NEXT_PUBLIC_RPC_URL or NEXT_PUBLIC_API_KEY for AgentKit configuration");
+        }
+
         // Configure agent with wallet entirely server-side
         const agentkit = await Agentkit.configureWithWallet({
             privateKey,
-            rpcUrl: process.env.NEXT_PUBLIC_RPC_URL as string,
-            apiKey: process.env.NEXT_PUBLIC_API_KEY as string,
-            chainID: Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 43113,
+            rpcUrl,
+            apiKey,
+            chainID,
         });
 
         const toolkit = new AgentkitToolkit(agentkit);
@@ -58,7 +66,7 @@ async function createAgentInstance(privateKey: `0x${string}`) {
                         if (result && typeof result === 'object' && 'opHash' in result) {
                             return {
                                 ...result,
-                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on BSC. You can track this transaction on the BSC explorer once it's confirmed.`
+                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on Avalanche. You can track this transaction on an AVAX explorer once it's confirmed.`
                             };
                         }
                         

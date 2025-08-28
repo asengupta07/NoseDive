@@ -51,7 +51,7 @@ async function initializeAgent() {
     });
 
     // Initialize 0xGasless AgentKit
-    const privateKeyString = process.env.PRIVATE_KEY as string;
+    const privateKeyString = process.env.NEXT_PUBLIC_PRIVATE_KEY as string;
 
     // Validate private key format
     if (!privateKeyString) {

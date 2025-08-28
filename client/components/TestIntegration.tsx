@@ -12,8 +12,8 @@ export default function TestIntegration() {
   const [isTesting, setIsTesting] = useState(false);
 
   const testAgentInitialization = async () => {
-    if (!user?.privateKey) {
-      setTestResult("❌ No private key available");
+    if (!user?.encryptionSalt) {
+      setTestResult("❌ No agent key found. Complete onboarding.");
       return;
     }
 
@@ -21,7 +21,7 @@ export default function TestIntegration() {
     setTestResult("🔄 Testing agent initialization...");
 
     try {
-      const result = await ChatService.initializeAgent(user.privateKey);
+      const result = await ChatService.initializeAgentFromLocalSalt(user.encryptionSalt);
       if (result.success) {
         setTestResult("✅ Agent initialized successfully!");
       } else {
@@ -35,8 +35,8 @@ export default function TestIntegration() {
   };
 
   const testChatMessage = async () => {
-    if (!user?.privateKey) {
-      setTestResult("❌ No private key available");
+    if (!user?.encryptionSalt) {
+      setTestResult("❌ No agent key found. Complete onboarding.");
       return;
     }
 
@@ -51,7 +51,7 @@ export default function TestIntegration() {
         timestamp: new Date()
       };
 
-      const stream = await ChatService.sendMessage([testMessage], user.privateKey);
+      const stream = await ChatService.sendMessageUsingLocalKey([testMessage], user.encryptionSalt);
       
       if (stream) {
         const reader = stream.getReader();
@@ -110,7 +110,7 @@ export default function TestIntegration() {
         <div className="space-y-2">
           <p className="text-white/70 text-sm">User: @{user.handle}</p>
           <p className="text-white/70 text-sm">Wallet: {user.walletAddress ? `${user.walletAddress.substring(0, 6)}...${user.walletAddress.substring(-4)}` : 'Not set'}</p>
-          <p className="text-white/70 text-sm">Private Key: {user.privateKey ? 'Available' : 'Not available'}</p>
+          <p className="text-white/70 text-sm">Agent Key: {user.encryptionSalt ? 'Configured' : 'Missing'}</p>
         </div>
 
         <div className="flex gap-2">

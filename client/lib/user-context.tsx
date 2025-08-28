@@ -10,15 +10,14 @@ export interface UserProfile {
   interests: string[];
   suggestedFollows: string[];
   walletAddress: string;
-  privateKey: string;
   isOnboarded: boolean;
+  encryptionSalt?: string | null;
 }
 
 interface UserContextType {
   user: UserProfile | null;
   setUser: (user: UserProfile | null) => void;
   updateUserProfile: (updates: Partial<UserProfile>) => void;
-  createWallet: () => void;
   isInitialized: boolean;
 }
 
@@ -51,18 +50,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const createWallet = () => {
-    const wallet = generateNewWallet();
-    if (user) {
-      const updatedUser = {
-        ...user,
-        walletAddress: wallet.address,
-        privateKey: wallet.privateKey,
-      };
-      setUser(updatedUser);
-      localStorage.setItem('nosedive_user', JSON.stringify(updatedUser));
-    }
-  };
+  // Agent wallet is now stored locally in encrypted form; do not persist keys in context
 
   const handleSetUser = (newUser: UserProfile | null) => {
     setUser(newUser);
@@ -79,7 +67,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
         user,
         setUser: handleSetUser,
         updateUserProfile,
-        createWallet,
         isInitialized,
       }}
     >

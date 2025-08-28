@@ -278,7 +278,7 @@ export default function AIChatPage() {
     try {
       // For text chat, use the regular ChatService instead of Live API
       const allMessages = [...messages, userMessage];
-      const stream = await ChatService.sendMessage(allMessages, user?.privateKey || '');
+      const stream = await ChatService.sendMessageUsingLocalKey(allMessages, user?.encryptionSalt);
       
       if (!stream) {
         throw new Error('No response stream received');

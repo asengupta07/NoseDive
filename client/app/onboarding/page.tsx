@@ -6,6 +6,8 @@ import OnboardingStep1 from "@/components/onboarding/OnboardingStep1";
 import OnboardingStep2 from "@/components/onboarding/OnboardingStep2";
 import OnboardingStep3 from "@/components/onboarding/OnboardingStep3";
 import OnboardingStep4 from "@/components/onboarding/OnboardingStep4";
+import OnboardingStep5 from "@/components/onboarding/OnboardingStep5";
+import OnboardingStep6 from "@/components/onboarding/OnboardingStep6";
 import OnboardingStep7 from "@/components/onboarding/OnboardingStep7";
 import OnboardingStep8 from "@/components/onboarding/OnboardingStep8";
 import DarkVeil from "@/components/DarkVeil/DarkVeil";
@@ -13,10 +15,11 @@ import { useUser } from "@/lib/user-context";
 import { ChatService } from "@/lib/chat-service";
 import { useForm } from "react-hook-form";
 import { Form } from "@/components/ui/form";
+import { generateSaltBase64, saveAgentPrivateKeyLocally } from "@/lib/secure-storage";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, setUser, updateUserProfile, createWallet, isInitialized } =
+  const { user, setUser, updateUserProfile, isInitialized } =
     useUser();
   const [currentStep, setCurrentStep] = useState(1);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -33,6 +36,7 @@ export default function OnboardingPage() {
     walletAddress: "",
     interests: [] as string[],
     suggestedFollows: [] as string[],
+    encryptionSalt: "",
   });
 
   const form = useForm({
@@ -48,7 +52,7 @@ export default function OnboardingPage() {
     },
   });
 
-  // Check if user is already onboarded
+  // Enforce wallet-first: if user is onboarded, go to feed
   useEffect(() => {
     if (isInitialized && user?.isOnboarded) {
       router.push("/feed");
@@ -69,20 +73,14 @@ export default function OnboardingPage() {
     setIsCompleting(true);
     try {
       // Use the connected or generated wallet
-      let walletAddress =
-        form.getValues("walletAddress") || user?.walletAddress || "";
-      let privateKey =
-        user?.privateKey || form.getValues("privateKey") || formData.privateKey;
-
-      // If we have a generated wallet from step 5, use that
+      let walletAddress = form.getValues("walletAddress") || user?.walletAddress || "";
+      let privateKey = form.getValues("privateKey") || formData.privateKey;
       if (generatedWallet) {
         walletAddress = generatedWallet.address;
         privateKey = generatedWallet.privateKey;
-      } else if (!privateKey) {
-        // Only generate a new wallet if none exists (fallback)
-        createWallet();
-        walletAddress = user?.walletAddress || "";
-        privateKey = user?.privateKey || "";
+      }
+      if (!walletAddress || !privateKey) {
+        throw new Error("Wallet not connected or private key missing");
       }
 
       // Create user profile
@@ -94,11 +92,15 @@ export default function OnboardingPage() {
         interests: values.interests || formData.interests,
         suggestedFollows: values.suggestedFollows || formData.suggestedFollows,
         walletAddress,
-        privateKey,
         isOnboarded: true,
+        encryptionSalt: "",
       };
 
-      // Persist to DB (excluding suggested follows)
+      // Generate salt, encrypt and store agent private key locally
+      const saltBase64 = generateSaltBase64();
+      await saveAgentPrivateKeyLocally(privateKey, saltBase64);
+
+      // Persist to DB (excluding suggested follows and private key)
       try {
         await fetch("/api/onboarding", {
           method: "POST",
@@ -108,7 +110,7 @@ export default function OnboardingPage() {
             bio: userProfile.bio,
             profilePicUrl: null,
             walletAddress: userProfile.walletAddress,
-            privateKey: userProfile.privateKey,
+            encryptionSalt: saltBase64,
             interests: userProfile.interests,
           }),
         });
@@ -117,13 +119,11 @@ export default function OnboardingPage() {
       }
 
       // Save user profile locally
-      setUser(userProfile);
+      setUser({ ...userProfile, encryptionSalt: saltBase64 });
 
       // Initialize AI agent
-      if (userProfile.privateKey) {
-        const agentResult = await ChatService.initializeAgent(
-          userProfile.privateKey
-        );
+      if (privateKey) {
+        const agentResult = await ChatService.initializeAgent(privateKey);
         if (!agentResult.success) {
           console.warn("Failed to initialize AI agent:", agentResult.error);
         }
@@ -206,24 +206,39 @@ export default function OnboardingPage() {
         );
       case 5:
         return (
-          <OnboardingStep7
-            interests={formData.interests}
-            onInterestsChange={(value) => {
-              updateFormData("interests", value);
-              form.setValue("interests", value);
+          <OnboardingStep5
+            walletType={form.getValues("walletType")}
+            privateKey={form.getValues("privateKey")}
+            onWalletTypeChange={(type) => {
+              updateFormData("walletType", type);
+              form.setValue("walletType", type);
             }}
-            onNext={nextStep}
+            onPrivateKeyChange={(key) => {
+              updateFormData("privateKey", key);
+              form.setValue("privateKey", key);
+            }}
+            onNext={handleWalletGenerated}
             onBack={prevStep}
           />
         );
       case 6:
         return (
-          <OnboardingStep7
-            interests={formData.interests}
-            onInterestsChange={(value) => {
-              updateFormData("interests", value);
-              form.setValue("interests", value);
-            }}
+          <OnboardingStep6
+            wallet={generatedWallet || (
+              form.getValues("walletType") === "import" && form.getValues("privateKey")
+                ? {
+                    privateKey: form.getValues("privateKey").startsWith("0x")
+                      ? form.getValues("privateKey")
+                      : `0x${form.getValues("privateKey")}`,
+                    address: (require("@/lib/wallet").privateKeyToAddress)(
+                      (form.getValues("privateKey").startsWith("0x")
+                        ? form.getValues("privateKey")
+                        : `0x${form.getValues("privateKey")}`) as `0x${string}`,
+                    ),
+                  }
+                : null
+            )}
+            walletType={form.getValues("walletType")}
             onNext={nextStep}
             onBack={prevStep}
           />

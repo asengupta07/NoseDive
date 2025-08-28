@@ -3,7 +3,7 @@ import { avalanche, avalancheFuji } from "viem/chains";
 
 export function getConfig() {
   return createConfig({
-    chains: [avalanche, avalancheFuji ],
+    chains: [avalanche, avalancheFuji],
     ssr: true,
     storage: createStorage({
       storage: cookieStorage,

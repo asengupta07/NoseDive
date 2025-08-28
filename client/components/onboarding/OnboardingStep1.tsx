@@ -139,7 +139,7 @@ export default function OnboardingStep1({
           {handle && (
             <div className="p-4 bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl">
               <p className="text-white/60 text-sm font-light mb-2">Preview:</p>
-              <p className="text-white font-medium">@{handle}</p>
+              <p className="text-white font-medium">@{`${handle}.avax.nd`}</p>
             </div>
           )}
         </form>

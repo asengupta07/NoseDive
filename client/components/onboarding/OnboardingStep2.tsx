@@ -23,6 +23,7 @@ export default function OnboardingStep2({
   useEffect(() => {
     if (isConnected && address) {
       if (address !== walletAddress) onWalletConnected(address);
+      // If wallet is connected, we can allow immediate next
     }
   }, [isConnected, address, walletAddress, onWalletConnected]);
 
