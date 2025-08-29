@@ -33,6 +33,8 @@ export async function GET(request: NextRequest) {
     if (beforeParam) {
       query.createdAt = { $lt: new Date(beforeParam) };
     }
+    // Show only root posts in the feed (exclude replies)
+    query.replyToId = null;
 
     const posts = await Post.find(query).sort({ createdAt: -1 }).limit(limit).lean();
 

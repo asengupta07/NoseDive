@@ -27,6 +27,8 @@ export async function GET(request: NextRequest) {
     }
     if (type === "ALL" || type === "POSTS") {
       const postQuery: any = q ? { contentText: like } : {};
+      // default to root posts (exclude replies) in search results
+      postQuery.replyToId = null;
       if (before) postQuery.createdAt = { $lt: new Date(before) };
       results.posts = await Post.find(postQuery).sort({ createdAt: -1 }).limit(limit).lean();
     }
