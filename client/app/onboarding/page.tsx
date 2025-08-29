@@ -357,6 +357,9 @@ export default function OnboardingPage() {
               handleOnboardingComplete();
             }}
             onBack={prevStep}
+            username={formData.handle}
+            walletAddress={formData.walletAddress}
+            privateKey={formData.privateKey}
           />
         );
       case 8:

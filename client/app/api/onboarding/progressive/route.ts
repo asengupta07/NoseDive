@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/mongoose'
 import { Interest } from '@/lib/models/Interest'
 import { User } from '@/lib/models/User'
 import { z } from 'zod'
+import { Types } from 'mongoose'
 
 const ProgressiveUpdateSchema = z.object({
   step: z.number().min(1).max(8),
@@ -72,14 +73,14 @@ export async function POST(request: NextRequest) {
 
     // Handle interests if provided
     if (parsed.interests && parsed.interests.length > 0) {
-      const interestIds: string[] = []
+      const interestIds: Types.ObjectId[] = []
       for (const name of parsed.interests) {
         const interest = await Interest.findOneAndUpdate(
           { name },
           { $setOnInsert: { name } },
           { new: true, upsert: true }
         ).lean()
-        if (interest && interest._id) interestIds.push(String(interest._id))
+        if (interest && interest._id) interestIds.push(new Types.ObjectId(String(interest._id)))
       }
       user.interests = interestIds
     }

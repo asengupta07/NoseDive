@@ -1,13 +1,37 @@
 "use client";
 
-import { useState } from "react";
-import { Target, Lightbulb } from "lucide-react";
+import { useState, useEffect } from "react";
+import {
+  Target,
+  Lightbulb,
+  Upload,
+  Image,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
+import { usePinata } from "../../lib/use-pinata";
+import {
+  generateNFTImage,
+  generateNFTPreviewURL,
+} from "../../lib/nft-image-generator";
+import {
+  useMintNoseDiveID,
+  useUserLabel,
+  useUsernameAvailability,
+  validateUsername,
+} from "../../lib/wagmi-contract";
+import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
 
 interface OnboardingStep7Props {
   interests: string[];
   onInterestsChange: (interests: string[]) => void;
   onNext: () => void;
   onBack: () => void;
+  username: string;
+  walletAddress: string;
+  privateKey: string;
 }
 
 const AVAILABLE_INTERESTS = [
@@ -94,14 +118,60 @@ export default function OnboardingStep7({
   onInterestsChange,
   onNext,
   onBack,
+  username,
+  walletAddress,
+  privateKey,
 }: OnboardingStep7Props) {
+  const {
+    uploadFile,
+    isUploading: isPinataUploading,
+    error: pinataError,
+    clearError,
+  } = usePinata();
+  const {
+    mint,
+    isPending: isMinting,
+    isConfirming,
+    isSuccess,
+    error: mintError,
+    hash,
+  } = useMintNoseDiveID();
+  const { label: userLabel, isLoading: isLabelLoading } = useUserLabel(
+    walletAddress as `0x${string}`
+  );
+  const { isTaken: isUsernameTaken, isLoading: isUsernameLoading } =
+    useUsernameAvailability(username);
+
   const [searchTerm, setSearchTerm] = useState("");
+  const [nftPreviewUrl, setNftPreviewUrl] = useState<string | null>(null);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [step, setStep] = useState<"interests" | "nft" | "minting">(
+    "interests"
+  );
+
   const minInterests = 3;
   const maxInterests = 10;
 
   const filteredInterests = AVAILABLE_INTERESTS.filter((interest) =>
-    interest.toLowerCase().includes(searchTerm.toLowerCase()),
+    interest.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Generate NFT preview when username changes
+  useEffect(() => {
+    if (username) {
+      generateNFTPreviewURL(username).then(setNftPreviewUrl);
+    }
+  }, [username]);
+
+  // Handle minting success
+  useEffect(() => {
+    if (isSuccess && hash) {
+      // Wait a moment to show success, then proceed
+      setTimeout(() => {
+        onNext();
+      }, 2000);
+    }
+  }, [isSuccess, hash, onNext]);
 
   const toggleInterest = (interest: string) => {
     if (interests.includes(interest)) {
@@ -111,15 +181,303 @@ export default function OnboardingStep7({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleInterestsSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (interests.length >= minInterests) {
-      onNext();
+      setStep("nft");
     }
+  };
+
+  const handleGenerateAndUploadNFT = async () => {
+    if (!username || !walletAddress) {
+      return;
+    }
+
+    try {
+      setIsGeneratingImage(true);
+      clearError();
+
+      // Generate NFT image
+      const nftImageFile = await generateNFTImage(username);
+
+      // Upload to Pinata
+      const uploadResult = await uploadFile(nftImageFile);
+
+      if (!uploadResult) {
+        throw new Error("Failed to upload NFT image to IPFS");
+      }
+
+      // Proceed to minting
+      setStep("minting");
+
+      // Mint the NFT using wagmi
+      mint(username);
+    } catch (error) {
+      console.error("Error in NFT generation and upload:", error);
+      setStep("nft");
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  };
+
+  const handleBackToInterests = () => {
+    setStep("interests");
   };
 
   const isFormValid = interests.length >= minInterests;
 
+  // NFT Generation Step
+  if (step === "nft") {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 overflow-y-auto space-y-6">
+          {/* Header */}
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-red-400/20 to-red-600/20 backdrop-blur-sm border border-red-400/30 flex items-center justify-center">
+              <Image className="w-8 h-8 text-red-400" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-light text-white mb-2">
+                Generate Your NFT Identity
+              </h1>
+              <p className="text-white/60 font-light leading-relaxed">
+                Create a unique NFT with your username that will be minted on
+                the blockchain
+              </p>
+            </div>
+          </div>
+
+          {/* NFT Preview */}
+          <div className="space-y-4">
+            <h3 className="text-white/80 text-lg font-medium">NFT Preview</h3>
+            <div className="flex justify-center">
+              {nftPreviewUrl ? (
+                <div className="relative">
+                  <img
+                    src={nftPreviewUrl}
+                    alt={`${username} NFT Preview`}
+                    className="w-48 h-48 rounded-xl border-2 border-white/20"
+                  />
+                  <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2">
+                    <Badge
+                      variant="secondary"
+                      className="bg-red-500 text-white"
+                    >
+                      {username}.nd.avax
+                    </Badge>
+                  </div>
+                </div>
+              ) : (
+                <div className="w-48 h-48 rounded-xl border-2 border-white/20 bg-white/5 flex items-center justify-center">
+                  <Loader2 className="w-8 h-8 text-white/40 animate-spin" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Username Validation */}
+          <div className="space-y-3">
+            <h3 className="text-white/80 text-lg font-medium">
+              Username Details
+            </h3>
+            <div className="p-4 bg-white/5 rounded-xl border border-white/10">
+              <div className="flex items-center justify-between">
+                <span className="text-white/80">Username:</span>
+                <span className="text-white font-medium">{username}</span>
+              </div>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-white/80">Full Label:</span>
+                <span className="text-white font-medium">
+                  {username}.nd.avax
+                </span>
+              </div>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-white/80">Validation:</span>
+                <Badge
+                  variant={
+                    validateUsername(username) ? "default" : "destructive"
+                  }
+                  className={
+                    validateUsername(username) ? "bg-green-500" : "bg-red-500"
+                  }
+                >
+                  {validateUsername(username) ? "Valid" : "Invalid"}
+                </Badge>
+              </div>
+
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-white/80">Availability:</span>
+                <Badge
+                  variant={
+                    isUsernameLoading
+                      ? "secondary"
+                      : isUsernameTaken
+                      ? "destructive"
+                      : "default"
+                  }
+                  className={
+                    isUsernameLoading
+                      ? "bg-gray-500"
+                      : isUsernameTaken
+                      ? "bg-red-500"
+                      : "bg-green-500"
+                  }
+                >
+                  {isUsernameLoading
+                    ? "Checking..."
+                    : isUsernameTaken
+                    ? "Taken"
+                    : "Available"}
+                </Badge>
+              </div>
+            </div>
+          </div>
+
+          {/* Error Display */}
+          {mintError && (
+            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+              <div className="flex items-center gap-2 text-red-400">
+                <AlertCircle className="w-5 h-5" />
+                <span>{mintError.message || "Minting failed"}</span>
+              </div>
+            </div>
+          )}
+
+          {pinataError && (
+            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+              <div className="flex items-center gap-2 text-red-400">
+                <AlertCircle className="w-5 h-5" />
+                <span>{pinataError}</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Fixed Bottom Section */}
+        <div className="flex-shrink-0 space-y-4 pt-6">
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={handleBackToInterests}
+              className="flex-1 py-4 px-6 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 text-white font-medium transition-all duration-300 hover:bg-white/10 hover:border-white/20"
+            >
+              Back to Interests
+            </button>
+            <button
+              type="button"
+              onClick={handleGenerateAndUploadNFT}
+              disabled={
+                isGeneratingImage ||
+                isPinataUploading ||
+                !validateUsername(username) ||
+                isUsernameTaken === true
+              }
+              className="flex-1 py-4 px-6 rounded-xl bg-gradient-to-r from-red-500 to-red-600 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed enabled:hover:from-red-600 enabled:hover:to-red-700 enabled:shadow-lg enabled:shadow-red-500/25 enabled:transform enabled:hover:scale-[1.02] flex items-center justify-center gap-2"
+            >
+              {isGeneratingImage || isPinataUploading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  {isGeneratingImage ? "Generating..." : "Uploading..."}
+                </>
+              ) : (
+                <>
+                  <Upload className="w-5 h-5" />
+                  Generate & Mint NFT
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Minting Step
+  if (step === "minting") {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 overflow-y-auto space-y-6">
+          {/* Header */}
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-green-400/20 to-green-600/20 backdrop-blur-sm border border-green-400/30 flex items-center justify-center">
+              <Loader2 className="w-8 h-8 text-green-400 animate-spin" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-light text-white mb-2">
+                Minting Your NFT
+              </h1>
+              <p className="text-white/60 font-light leading-relaxed">
+                Please wait while we mint your NFT on the blockchain
+              </p>
+            </div>
+          </div>
+
+          {/* Minting Progress */}
+          <div className="space-y-4">
+            <div className="p-6 bg-white/5 rounded-xl border border-white/10">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/80">Status:</span>
+                  <span className="text-white font-medium">
+                    {isSuccess
+                      ? "Completed"
+                      : isMinting
+                      ? "In Progress"
+                      : "Pending"}
+                  </span>
+                </div>
+
+                {isSuccess && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/80">Transaction:</span>
+                      <span className="text-white font-medium font-mono text-sm">
+                        {hash?.slice(0, 10)}...{hash?.slice(-8)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/80">Label:</span>
+                      <span className="text-white font-medium">
+                        {userLabel || `${username}.nd.avax`}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Success Message */}
+          {isSuccess && (
+            <div className="p-6 bg-green-500/10 border border-green-500/20 rounded-xl">
+              <div className="flex items-center gap-3 text-green-400">
+                <CheckCircle className="w-6 h-6" />
+                <div>
+                  <h3 className="font-medium">NFT Minted Successfully!</h3>
+                  <p className="text-sm text-green-300">
+                    Your NoseDive ID has been created on the blockchain.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Fixed Bottom Section */}
+        <div className="flex-shrink-0 space-y-4 pt-6">
+          <div className="text-center">
+            <p className="text-white/60 text-sm">
+              {isSuccess
+                ? "Redirecting to next step..."
+                : "Please wait, this may take a few moments..."}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Interests Selection Step (Original)
   return (
     <div className="h-full flex flex-col">
       {/* Scrollable Content */}
@@ -141,7 +499,7 @@ export default function OnboardingStep7({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleInterestsSubmit} className="space-y-6">
           {/* Search */}
           <div className="space-y-2">
             <label
@@ -222,8 +580,8 @@ export default function OnboardingStep7({
                         interests.includes(interest)
                           ? "bg-gradient-to-r from-purple-500 to-purple-600 text-white"
                           : interests.length >= maxInterests
-                            ? "bg-white/5 text-white/30 cursor-not-allowed"
-                            : "bg-white/5 backdrop-blur-sm border border-white/10 text-white hover:bg-white/10 hover:border-white/20"
+                          ? "bg-white/5 text-white/30 cursor-not-allowed"
+                          : "bg-white/5 backdrop-blur-sm border border-white/10 text-white hover:bg-white/10 hover:border-white/20"
                       }`}
                     >
                       <span className="text-sm font-medium">{interest}</span>
@@ -277,7 +635,7 @@ export default function OnboardingStep7({
           <button
             type="submit"
             disabled={!isFormValid}
-            onClick={handleSubmit}
+            onClick={handleInterestsSubmit}
             className="flex-1 py-4 px-6 rounded-xl bg-gradient-to-r from-purple-500 to-purple-600 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed enabled:hover:from-purple-600 enabled:hover:to-purple-700 enabled:shadow-lg enabled:shadow-purple-500/25 enabled:transform enabled:hover:scale-[1.02]"
           >
             Continue
