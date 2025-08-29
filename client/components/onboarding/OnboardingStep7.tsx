@@ -19,6 +19,7 @@ import {
   useMintNoseDiveID,
   useUserLabel,
   useUsernameAvailability,
+  useUserBalance,
   validateUsername,
 } from "../../lib/wagmi-contract";
 import { Button } from "../ui/button";
@@ -134,13 +135,26 @@ export default function OnboardingStep7({
     isConfirming,
     isSuccess,
     error: mintError,
+    formattedError: mintFormattedError,
     hash,
   } = useMintNoseDiveID();
+
+  // Log minting errors for debugging
+  useEffect(() => {
+    if (mintError) {
+      console.error("Minting error:", mintError);
+    }
+  }, [mintError]);
   const { label: userLabel, isLoading: isLabelLoading } = useUserLabel(
     walletAddress as `0x${string}`
   );
   const { isTaken: isUsernameTaken, isLoading: isUsernameLoading } =
     useUsernameAvailability(username);
+
+  // Check if user already has a username
+  const { balance: userBalance, isLoading: isBalanceLoading } = useUserBalance(
+    walletAddress as `0x${string}`
+  );
 
   const [searchTerm, setSearchTerm] = useState("");
   const [nftPreviewUrl, setNftPreviewUrl] = useState<string | null>(null);
@@ -193,6 +207,15 @@ export default function OnboardingStep7({
       return;
     }
 
+    // Check if user already has a username
+    if (userBalance && userBalance > BigInt(0)) {
+      console.error("User already has a username minted");
+      alert(
+        "You already have a username minted. Each address can only mint one username."
+      );
+      return;
+    }
+
     try {
       setIsGeneratingImage(true);
       clearError();
@@ -207,11 +230,14 @@ export default function OnboardingStep7({
         throw new Error("Failed to upload NFT image to IPFS");
       }
 
+      // Store the IPFS hash for later use
+      const ipfsHash = uploadResult.cid;
+
       // Proceed to minting
       setStep("minting");
 
       // Mint the NFT using wagmi
-      mint(username);
+      mint(username, walletAddress as `0x${string}`);
     } catch (error) {
       console.error("Error in NFT generation and upload:", error);
       setStep("nft");
@@ -412,6 +438,21 @@ export default function OnboardingStep7({
             </div>
           </div>
 
+          {/* Error Display */}
+          {mintFormattedError && (
+            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+              <div className="flex items-center gap-2 text-red-400">
+                <AlertCircle className="w-5 h-5" />
+                <div>
+                  <span className="font-medium">Minting Error:</span>
+                  <p className="text-sm text-red-300 mt-1">
+                    {mintFormattedError}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Minting Progress */}
           <div className="space-y-4">
             <div className="p-6 bg-white/5 rounded-xl border border-white/10">
@@ -465,13 +506,40 @@ export default function OnboardingStep7({
 
         {/* Fixed Bottom Section */}
         <div className="flex-shrink-0 space-y-4 pt-6">
-          <div className="text-center">
-            <p className="text-white/60 text-sm">
-              {isSuccess
-                ? "Redirecting to next step..."
-                : "Please wait, this may take a few moments..."}
-            </p>
-          </div>
+          {mintFormattedError ? (
+            <div className="space-y-4">
+              <div className="text-center">
+                <p className="text-red-400 text-sm mb-4">
+                  Minting failed. Please check the error above and try again.
+                </p>
+                <div className="flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setStep("nft")}
+                    className="flex-1 py-3 px-6 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 text-white font-medium transition-all duration-300 hover:bg-white/10 hover:border-white/20"
+                  >
+                    Back to NFT Generation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => mint(username)}
+                    disabled={isMinting}
+                    className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-r from-red-500 to-red-600 text-white font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed enabled:hover:from-red-600 enabled:hover:to-red-700"
+                  >
+                    {isMinting ? "Retrying..." : "Retry Minting"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center">
+              <p className="text-white/60 text-sm">
+                {isSuccess
+                  ? "Redirecting to next step..."
+                  : "Please wait, this may take a few moments..."}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     );

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Camera, FileText, Upload, CheckCircle } from "lucide-react";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { Camera, FileText, Upload, CheckCircle, Loader2 } from "lucide-react";
+import { usePinata } from "@/lib/use-pinata";
 
 interface OnboardingStep4Props {
   profilePic: File | null;
@@ -21,6 +21,12 @@ export default function OnboardingStep4({
   onNext,
   onBack,
 }: OnboardingStep4Props) {
+  const {
+    uploadFile,
+    isUploading,
+    error: pinataError,
+    clearError,
+  } = usePinata();
   const [isDragOver, setIsDragOver] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(profilePicUrl);
 
@@ -28,8 +34,7 @@ export default function OnboardingStep4({
   useEffect(() => {
     setPreviewUrl(profilePicUrl);
   }, [profilePicUrl]);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = async (file: File) => {
@@ -40,28 +45,25 @@ export default function OnboardingStep4({
         return;
       }
 
-      setIsUploading(true);
-      setUploadProgress(0);
-
       try {
-        // Upload to S3
-        const result = await uploadToS3(file, (progress) => {
-          setUploadProgress(progress);
-        });
+        clearError();
 
-        if (result.success && result.fileUrl) {
+        // Upload to Pinata
+        const result = await uploadFile(file);
+
+        if (result) {
+          // Generate IPFS gateway URL
+          const ipfsUrl = `https://azure-selective-termite-612.mypinata.cloud/ipfs/${result.cid}`;
+
           onProfilePicChange(file);
-          onProfilePicUrlChange(result.fileUrl);
-          setPreviewUrl(result.fileUrl);
+          onProfilePicUrlChange(ipfsUrl);
+          setPreviewUrl(ipfsUrl);
         } else {
-          alert(`Upload failed: ${result.error}`);
+          alert("Upload failed. Please try again.");
         }
       } catch (error) {
         console.error("Upload error:", error);
         alert("Upload failed. Please try again.");
-      } finally {
-        setIsUploading(false);
-        setUploadProgress(0);
       }
     }
   };
@@ -126,6 +128,35 @@ export default function OnboardingStep4({
           </div>
         </div>
 
+        {/* Error Display */}
+        {pinataError && (
+          <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+            <div className="flex items-center gap-2 text-red-400">
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+              <span>{pinataError}</span>
+              <button
+                type="button"
+                onClick={clearError}
+                className="ml-auto text-red-300 hover:text-red-200 text-sm"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Profile Picture Upload */}
@@ -145,18 +176,14 @@ export default function OnboardingStep4({
                   <div className="absolute inset-0 bg-black/50 backdrop-blur-sm rounded-xl flex items-center justify-center">
                     <div className="text-center space-y-4">
                       <div className="w-16 h-16 mx-auto rounded-full bg-purple-500/20 border border-purple-400/30 flex items-center justify-center">
-                        <Upload className="w-8 h-8 text-purple-400 animate-pulse" />
+                        <Loader2 className="w-8 h-8 text-purple-400 animate-spin" />
                       </div>
                       <div className="space-y-2">
-                        <p className="text-white font-medium">Uploading...</p>
-                        <div className="w-48 bg-white/20 rounded-full h-2">
-                          <div
-                            className="bg-gradient-to-r from-purple-400 to-purple-600 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${uploadProgress}%` }}
-                          />
-                        </div>
+                        <p className="text-white font-medium">
+                          Uploading to IPFS...
+                        </p>
                         <p className="text-white/60 text-sm">
-                          {uploadProgress}%
+                          This may take a few moments
                         </p>
                       </div>
                     </div>
@@ -185,7 +212,8 @@ export default function OnboardingStep4({
                         : "Upload a profile picture"}
                     </p>
                     <p className="text-white/60 text-sm mb-4">
-                      Drag and drop an image, or click to browse
+                      Drag and drop an image, or click to browse. Images are
+                      uploaded to IPFS.
                     </p>
                     <button
                       type="button"
@@ -234,7 +262,7 @@ export default function OnboardingStep4({
                 </div>
                 <div className="text-center">
                   <p className="text-white/80 text-sm mb-2">
-                    Profile picture uploaded!
+                    Profile picture uploaded to IPFS!
                   </p>
                   <button
                     type="button"
@@ -288,6 +316,7 @@ export default function OnboardingStep4({
             <li>• Maximum file size: 5MB</li>
             <li>• Recommended size: 400x400 pixels</li>
             <li>• Square images work best</li>
+            <li>• Images are stored on IPFS for decentralization</li>
           </ul>
         </div>
       </div>

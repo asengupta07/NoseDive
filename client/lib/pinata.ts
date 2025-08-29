@@ -7,19 +7,24 @@ const pinata = new PinataSDK({
 });
 
 export interface PinataUploadResponse {
-  IpfsHash: string;
-  PinSize: number;
-  Timestamp: string;
-  isDuplicate: boolean;
+  id: string;
+  name: string;
+  cid: string;
+  size: number;
+  number_of_files: number;
+  mime_type: string;
+  group_id: string | null;
 }
 
 // Type guard to check if response matches our interface
 function isPinataUploadResponse(response: any): response is PinataUploadResponse {
   return response && 
-         typeof response.IpfsHash === 'string' &&
-         typeof response.PinSize === 'number' &&
-         typeof response.Timestamp === 'string' &&
-         typeof response.isDuplicate === 'boolean';
+         typeof response.id === 'string' &&
+         typeof response.name === 'string' &&
+         typeof response.cid === 'string' &&
+         typeof response.size === 'number' &&
+         typeof response.number_of_files === 'number' &&
+         typeof response.mime_type === 'string';
 }
 
 export class PinataService {
@@ -35,10 +40,14 @@ export class PinataService {
       }
 
       const upload = await pinata.upload.public.file(file);
+      console.log('Pinata upload response:', upload);
+      
       if (isPinataUploadResponse(upload)) {
         return upload;
       }
-      throw new Error('Invalid upload response format');
+      
+      console.error('Invalid Pinata response format:', upload);
+      throw new Error(`Invalid upload response format. Expected Pinata response, got: ${JSON.stringify(upload)}`);
     } catch (error) {
       console.error("Error uploading file to Pinata:", error);
       throw new Error(`Failed to upload file: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -58,10 +67,14 @@ export class PinataService {
       }
 
       const upload = await pinata.upload.public.json(data);
+      console.log('Pinata JSON upload response:', upload);
+      
       if (isPinataUploadResponse(upload)) {
         return upload;
       }
-      throw new Error('Invalid upload response format');
+      
+      console.error('Invalid Pinata JSON response format:', upload);
+      throw new Error(`Invalid JSON upload response format. Expected Pinata response, got: ${JSON.stringify(upload)}`);
     } catch (error) {
       console.error("Error uploading JSON to Pinata:", error);
       throw new Error(`Failed to upload JSON: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -75,6 +88,15 @@ export class PinataService {
    */
   static getGatewayUrl(hash: string): string {
     return `https://azure-selective-termite-612.mypinata.cloud/ipfs/${hash}`;
+  }
+
+  /**
+   * Get the IPFS hash from a Pinata response
+   * @param response - The Pinata upload response
+   * @returns The IPFS hash (CID)
+   */
+  static getIpfsHash(response: PinataUploadResponse): string {
+    return response.cid;
   }
 
   /**

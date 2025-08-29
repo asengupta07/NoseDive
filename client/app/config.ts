@@ -3,16 +3,14 @@ import { avalanche, avalancheFuji } from "viem/chains";
 
 export function getConfig() {
   return createConfig({
-    chains: [avalanche, avalancheFuji],
+    chains: [avalancheFuji, avalanche], // Fuji first (default)
     ssr: true,
     storage: createStorage({
       storage: cookieStorage,
     }),
     transports: {
-      [avalanche.id]: http(
-      ),
-      [avalancheFuji.id]: http(
-      ),
+      [avalancheFuji.id]: http(), // Fuji testnet
+      [avalanche.id]: http(), // Mainnet
     },
   });
 }

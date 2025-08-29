@@ -192,4 +192,10 @@ export const NOSEDIVE_ID_ABI = [
   }
 ] as const;
 
+// Log environment variable for debugging
+console.log('=== ABI DEBUG INFO ===');
+console.log('NEXT_PUBLIC_NOSEDIVE_ID_ADDRESS:', process.env.NEXT_PUBLIC_NOSEDIVE_ID_ADDRESS);
+console.log('NEXT_PUBLIC_NOSEDIVE_ID_ADDRESS type:', typeof process.env.NEXT_PUBLIC_NOSEDIVE_ID_ADDRESS);
+console.log('========================');
+
 export const NOSEDIVE_ID_ADDRESS = process.env.NEXT_PUBLIC_NOSEDIVE_ID_ADDRESS as `0x${string}`;
