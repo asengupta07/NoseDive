@@ -51,7 +51,11 @@ export default function Header() {
           <div className="flex items-center gap-3">
             <Avatar className="w-8 h-8 ring-2 ring-white/10">
               <AvatarFallback className="bg-white/10 text-white text-sm">
-                {user.handle ? user.handle.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
+                {user.handle ? (
+                  user.handle.charAt(0).toUpperCase()
+                ) : (
+                  <User className="w-4 h-4" />
+                )}
               </AvatarFallback>
             </Avatar>
             <span className="text-white/80 text-sm font-light">

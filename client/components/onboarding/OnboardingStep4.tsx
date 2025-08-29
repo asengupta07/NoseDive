@@ -208,7 +208,7 @@ export default function OnboardingStep4({
               <div className="space-y-4">
                 <div className="relative w-32 h-32 mx-auto">
                   <img
-                    src={previewUrl || profilePicUrl}
+                    src={previewUrl || profilePicUrl || ""}
                     alt="Profile preview"
                     className="w-full h-full object-cover rounded-full border-4 border-white/20"
                   />
