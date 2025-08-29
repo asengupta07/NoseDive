@@ -6,6 +6,8 @@ import { Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/lib/user-context";
 import { Providers } from "./providers";
+import Navbar from "@/components/navbar";
+import BackgroundLayer from "@/components/BackgroundLayer";
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -48,7 +50,11 @@ html {
         className={`${figtree.variable} ${instrumentSerif.variable} bg-black`}
       >
         <UserProvider>
-          <Providers>{children}</Providers>
+          <Providers>
+            <BackgroundLayer />
+            <Navbar />
+            {children}
+          </Providers>
         </UserProvider>
       </body>
     </html>
