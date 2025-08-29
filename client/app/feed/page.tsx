@@ -67,71 +67,10 @@ export default function PremiumSocialFeed() {
 
   return (
     <>
-      {/* Velvety Background */}
-      <div
-        style={{
-          width: "100%",
-          height: "100vh",
-          position: "fixed",
-          top: 0,
-          left: 0,
-          zIndex: -1000,
-        }}
-      >
-        <DarkVeil 
-          hueShift={280}
-          noiseIntensity={0.02}
-          scanlineIntensity={0.1}
-          speed={0.3}
-          scanlineFrequency={0.5}
-          warpAmount={0.02}
-        />
-      </div>
+      {/* Background now global */}
 
       <div className="min-h-screen relative">
-        {/* Header */}
-        <header className="sticky top-0 z-50 border-b border-white/10 bg-black/20 backdrop-blur-xl">
-          <div className="max-w-[100rem] mx-auto px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-8">
-                <h1 className="text-2xl font-light text-white">
-                  <span className="font-medium italic instrument">NoseDive</span>
-                  <span className="text-white/70 ml-2">Feed</span>
-                </h1>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-white/50 w-4 h-4" />
-                  <Input
-                    placeholder="Search premium content..."
-                    className="pl-10 w-80 bg-white/5 border-white/10 text-white placeholder:text-white/50 focus:ring-2 focus:ring-white/20 focus:border-white/20 transition-all backdrop-blur-sm"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="relative text-white/70 hover:text-white hover:bg-white/10"
-                  onClick={() => router.push('/chat')}
-                >
-                  <Bot className="w-5 h-5" />
-                </Button>
-                <Button variant="ghost" size="icon" className="relative text-white/70 hover:text-white hover:bg-white/10">
-                  <Bell className="w-5 h-5" />
-                  <div className="absolute -top-1 -right-1 w-3 h-3 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse" />
-                </Button>
-                <Button variant="ghost" size="icon" className="text-white/70 hover:text-white hover:bg-white/10">
-                  <Settings className="w-5 h-5" />
-                </Button>
-                <Avatar className="w-8 h-8 ring-2 ring-white/20">
-                  <AvatarImage src="/diverse-user-avatars.png" />
-                  <AvatarFallback className="bg-white/10 text-white">
-                    {user?.handle ? user.handle.charAt(0).toUpperCase() : "You"}
-                  </AvatarFallback>
-                </Avatar>
-              </div>
-            </div>
-          </div>
-        </header>
+        {/* Header removed in favor of global Navbar */}
 
         <div className="max-w-[100rem] mx-auto px-6 py-8">
           <div className="grid grid-cols-12 gap-8 h-[calc(100vh-140px)]">
