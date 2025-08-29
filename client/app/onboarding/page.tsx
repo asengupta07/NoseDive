@@ -15,12 +15,14 @@ import { useUser } from "@/lib/user-context";
 import { ChatService } from "@/lib/chat-service";
 import { useForm } from "react-hook-form";
 import { Form } from "@/components/ui/form";
-import { generateSaltBase64, saveAgentPrivateKeyLocally } from "@/lib/secure-storage";
+import {
+  generateSaltBase64,
+  saveAgentPrivateKeyLocally,
+} from "@/lib/secure-storage";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, setUser, updateUserProfile, isInitialized } =
-    useUser();
+  const { user, setUser, updateUserProfile, isInitialized } = useUser();
   const [currentStep, setCurrentStep] = useState(1);
   const [isCompleting, setIsCompleting] = useState(false);
   const [generatedWallet, setGeneratedWallet] = useState<{
@@ -31,6 +33,7 @@ export default function OnboardingPage() {
     handle: "",
     bio: "",
     profilePic: null as File | null,
+    profilePicUrl: null as string | null,
     walletType: "create" as "create" | "import",
     privateKey: "",
     walletAddress: "",
@@ -44,6 +47,7 @@ export default function OnboardingPage() {
       handle: "",
       bio: "",
       profilePic: null as File | null,
+      profilePicUrl: null as string | null,
       walletType: "create" as "create" | "import",
       privateKey: "",
       walletAddress: "",
@@ -51,6 +55,55 @@ export default function OnboardingPage() {
       suggestedFollows: [] as string[],
     },
   });
+
+  // Load existing progress from DB
+  useEffect(() => {
+    const loadProgress = async () => {
+      if (formData.walletAddress) {
+        try {
+          const response = await fetch(
+            `/api/onboarding/progressive?walletAddress=${formData.walletAddress}`
+          );
+          if (response.ok) {
+            const data = await response.json();
+            if (data.success && data.user) {
+              const userData = data.user;
+
+              // Update form data with existing progress
+              if (userData.handle) {
+                updateFormData("handle", userData.handle);
+                form.setValue("handle", userData.handle);
+              }
+              if (userData.bio) {
+                updateFormData("bio", userData.bio);
+                form.setValue("bio", userData.bio);
+              }
+              if (userData.profilePicUrl) {
+                updateFormData("profilePicUrl", userData.profilePicUrl);
+                form.setValue("profilePicUrl", userData.profilePicUrl);
+              }
+              if (userData.interests && userData.interests.length > 0) {
+                const interestNames = userData.interests.map(
+                  (interest: any) => interest.name
+                );
+                updateFormData("interests", interestNames);
+                form.setValue("interests", interestNames);
+              }
+
+              // Set current step
+              if (userData.currentStep && userData.currentStep > 1) {
+                setCurrentStep(userData.currentStep);
+              }
+            }
+          }
+        } catch (error) {
+          console.warn("Failed to load progress:", error);
+        }
+      }
+    };
+
+    loadProgress();
+  }, [formData.walletAddress]);
 
   // Enforce wallet-first: if user is onboarded, go to feed
   useEffect(() => {
@@ -63,6 +116,34 @@ export default function OnboardingPage() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const saveProgressToDB = async (step: number, additionalData: any = {}) => {
+    try {
+      const payload = {
+        step,
+        walletAddress:
+          form.getValues("walletAddress") || formData.walletAddress,
+        handle: form.getValues("handle") || formData.handle,
+        bio: form.getValues("bio") || formData.bio,
+        profilePicUrl:
+          form.getValues("profilePicUrl") || formData.profilePicUrl,
+        interests: form.getValues("interests") || formData.interests,
+        ...additionalData,
+      };
+
+      const response = await fetch("/api/onboarding/progressive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        console.warn("Failed to save progress to DB");
+      }
+    } catch (error) {
+      console.warn("Error saving progress:", error);
+    }
+  };
+
   const nextStep = () => {
     if (currentStep < 8) {
       setCurrentStep(currentStep + 1);
@@ -73,7 +154,8 @@ export default function OnboardingPage() {
     setIsCompleting(true);
     try {
       // Use the connected or generated wallet
-      let walletAddress = form.getValues("walletAddress") || user?.walletAddress || "";
+      let walletAddress =
+        form.getValues("walletAddress") || user?.walletAddress || "";
       let privateKey = form.getValues("privateKey") || formData.privateKey;
       if (generatedWallet) {
         walletAddress = generatedWallet.address;
@@ -160,10 +242,11 @@ export default function OnboardingPage() {
       case 1:
         return (
           <OnboardingStep1
-            handle={formData.handle}
-            onHandleChange={(value) => {
-              updateFormData("handle", value);
-              form.setValue("handle", value);
+            walletAddress={form.getValues("walletAddress")}
+            onWalletConnected={async (addr) => {
+              form.setValue("walletAddress", addr);
+              updateFormData("walletAddress", addr);
+              await saveProgressToDB(1, { walletAddress: addr });
             }}
             onNext={nextStep}
           />
@@ -171,12 +254,15 @@ export default function OnboardingPage() {
       case 2:
         return (
           <OnboardingStep2
-            walletAddress={form.getValues("walletAddress")}
-            onWalletConnected={(addr) => {
-              form.setValue("walletAddress", addr);
-              updateFormData("walletAddress", addr);
+            handle={formData.handle}
+            onHandleChange={(value) => {
+              updateFormData("handle", value);
+              form.setValue("handle", value);
             }}
-            onNext={nextStep}
+            onNext={async () => {
+              await saveProgressToDB(2, { handle: formData.handle });
+              nextStep();
+            }}
             onBack={prevStep}
           />
         );
@@ -188,7 +274,10 @@ export default function OnboardingPage() {
               updateFormData("bio", value);
               form.setValue("bio", value);
             }}
-            onNext={nextStep}
+            onNext={async () => {
+              await saveProgressToDB(3, { bio: formData.bio });
+              nextStep();
+            }}
             onBack={prevStep}
           />
         );
@@ -196,11 +285,21 @@ export default function OnboardingPage() {
         return (
           <OnboardingStep4
             profilePic={formData.profilePic}
+            profilePicUrl={formData.profilePicUrl}
             onProfilePicChange={(value) => {
               updateFormData("profilePic", value);
               form.setValue("profilePic", value);
             }}
-            onNext={nextStep}
+            onProfilePicUrlChange={(value) => {
+              updateFormData("profilePicUrl", value);
+              form.setValue("profilePicUrl", value);
+            }}
+            onNext={async () => {
+              await saveProgressToDB(4, {
+                profilePicUrl: formData.profilePicUrl,
+              });
+              nextStep();
+            }}
             onBack={prevStep}
           />
         );
@@ -224,20 +323,22 @@ export default function OnboardingPage() {
       case 6:
         return (
           <OnboardingStep6
-            wallet={generatedWallet || (
-              form.getValues("walletType") === "import" && form.getValues("privateKey")
+            wallet={
+              generatedWallet ||
+              (form.getValues("walletType") === "import" &&
+              form.getValues("privateKey")
                 ? {
                     privateKey: form.getValues("privateKey").startsWith("0x")
                       ? form.getValues("privateKey")
                       : `0x${form.getValues("privateKey")}`,
-                    address: (require("@/lib/wallet").privateKeyToAddress)(
+                    address: require("@/lib/wallet").privateKeyToAddress(
                       (form.getValues("privateKey").startsWith("0x")
                         ? form.getValues("privateKey")
-                        : `0x${form.getValues("privateKey")}`) as `0x${string}`,
+                        : `0x${form.getValues("privateKey")}`) as `0x${string}`
                     ),
                   }
-                : null
-            )}
+                : null)
+            }
             walletType={form.getValues("walletType")}
             onNext={nextStep}
             onBack={prevStep}
@@ -251,7 +352,10 @@ export default function OnboardingPage() {
               updateFormData("interests", value);
               form.setValue("interests", value);
             }}
-            onNext={handleOnboardingComplete}
+            onNext={async () => {
+              await saveProgressToDB(7, { interests: formData.interests });
+              handleOnboardingComplete();
+            }}
             onBack={prevStep}
           />
         );
