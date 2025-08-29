@@ -20,8 +20,26 @@ export async function getOrCreateAgent(privateKey: `0x${string}`) {
     return instance;
 }
 
-async function createAgentInstance(privateKey: `0x${string}`) {
+export async function createAgentInstance(privateKey: `0x${string}`) {
     try {
+        // Validate required environment variables
+        if (!process.env.NEXT_PUBLIC_API_KEY) {
+            throw new Error("NEXT_PUBLIC_API_KEY is required - please set it in your .env.local file");
+        }
+        if (!process.env.NEXT_PUBLIC_RPC_URL) {
+            throw new Error("NEXT_PUBLIC_RPC_URL is required - please set it in your .env.local file");
+        }
+        if (!process.env.NEXT_PUBLIC_CHAIN_ID) {
+            throw new Error("NEXT_PUBLIC_CHAIN_ID is required - please set it in your .env.local file");
+        }
+
+        console.log("Environment variables loaded:");
+        console.log("API Key:", process.env.NEXT_PUBLIC_API_KEY ? "✅ Set" : "❌ Missing");
+        console.log("RPC URL:", process.env.NEXT_PUBLIC_RPC_URL);
+        console.log("Chain ID:", process.env.NEXT_PUBLIC_CHAIN_ID);
+        console.log("USE EOA:", process.env.USE_EOA);
+        console.log("Creating agent instance...");
+
         const llm = new ChatOpenAI({
             model: "openai/gpt-oss-20b",
             openAIApiKey: process.env.NEXT_PUBLIC_OPENROUTER_API_KEY,
@@ -30,24 +48,57 @@ async function createAgentInstance(privateKey: `0x${string}`) {
             },
         });
 
-        // Validate env
-        const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL as string | undefined;
-        const apiKey = process.env.NEXT_PUBLIC_API_KEY as string | undefined;
-        const chainID = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 43113;
-        if (!rpcUrl || !apiKey) {
-            throw new Error("Missing NEXT_PUBLIC_RPC_URL or NEXT_PUBLIC_API_KEY for AgentKit configuration");
-        }
-
         // Configure agent with wallet entirely server-side
         const agentkit = await Agentkit.configureWithWallet({
             privateKey,
-            rpcUrl,
-            apiKey,
-            chainID,
+            rpcUrl: process.env.NEXT_PUBLIC_RPC_URL,
+            apiKey: process.env.NEXT_PUBLIC_API_KEY || "placeholder_key_for_testing",
+            chainID: Number(process.env.NEXT_PUBLIC_CHAIN_ID),
         });
+
+        console.log("Agentkit configured successfully");
+
+        // Set environment variables that the tools expect
+        process.env["0xGASLESS_API_KEY"] = process.env.NEXT_PUBLIC_API_KEY || "placeholder_key_for_testing";
+        process.env["0xGASLESS_CHAIN_ID"] = process.env.NEXT_PUBLIC_CHAIN_ID || "56";
+        process.env["0xGASLESS_PRIVATE_KEY"] = privateKey;
+        process.env["0xGASLESS_RPC_URL"] = process.env.NEXT_PUBLIC_RPC_URL;
+
+        // Also try setting them without prefix (as suggested by the error message)
+        process.env["PRIVATE_KEY"] = privateKey;
+        process.env["RPC_URL"] = process.env.NEXT_PUBLIC_RPC_URL;
+        process.env["CHAIN_ID"] = process.env.NEXT_PUBLIC_CHAIN_ID;
+
+        // Enable EOA mode
+        process.env["USE_EOA"] = "true";
+
+        // Verify the environment variables are set
+        console.log("=== VERIFYING ENVIRONMENT VARIABLES ===");
+        console.log("0xGASLESS_API_KEY set:", !!process.env["0xGASLESS_API_KEY"]);
+        console.log("0xGASLESS_CHAIN_ID set:", !!process.env["0xGASLESS_CHAIN_ID"]);
+        console.log("0xGASLESS_PRIVATE_KEY set:", !!process.env["0xGASLESS_PRIVATE_KEY"]);
+        console.log("0xGASLESS_RPC_URL set:", !!process.env["0xGASLESS_RPC_URL"]);
+        console.log("PRIVATE_KEY set:", !!process.env["PRIVATE_KEY"]);
+        console.log("RPC_URL set:", !!process.env["RPC_URL"]);
+        console.log("CHAIN_ID set:", !!process.env["CHAIN_ID"]);
+        console.log("=====================================");
 
         const toolkit = new AgentkitToolkit(agentkit);
         const tools = toolkit.getTools();
+
+        console.log("Tools created:", tools.length);
+
+        // Log details about each tool
+        for (const tool of tools) {
+            console.log(`Tool registered: ${tool.name}`);
+            console.log(`  Description: ${(tool as any).description || 'No description'}`);
+            console.log(`  Tool object keys:`, Object.keys(tool));
+            console.log(`  Tool type:`, typeof tool);
+            console.log(`  Tool constructor:`, tool.constructor.name);
+            console.log("---");
+        }
+
+        console.log(`Loaded ${tools.length} tools for Avalanche`);
 
         // Log details about each tool
         for (const tool of tools) {
@@ -66,7 +117,7 @@ async function createAgentInstance(privateKey: `0x${string}`) {
                         if (result && typeof result === 'object' && 'opHash' in result) {
                             return {
                                 ...result,
-                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on Avalanche. You can track this transaction on an AVAX explorer once it's confirmed.`
+                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on BSC. You can track this transaction on the BSC explorer once it's confirmed.`
                             };
                         }
                         
@@ -84,14 +135,12 @@ async function createAgentInstance(privateKey: `0x${string}`) {
             }
         }
 
-        console.log(`Loaded ${tools.length} tools for AVAX`);
-
         const memory = new MemorySaver();
         const config = { configurable: { thread_id: "0xGasless AgentKit Chat" } };
 
         const agent = createReactAgent({
             llm,
-            tools: tools as StructuredTool[],
+            tools,
             checkpointSaver: memory,
             messageModifier: `You are a smart account built by 0xGasless Smart SDK operating exclusively on Avalanche (AVAX). You are capable of gasless blockchain interactions on AVAX. You can perform actions without requiring users to hold AVAX for gas fees via erc-4337 account abstraction standard.
 
@@ -196,3 +245,4 @@ Never mix up these addresses when checking balances.`,
         };
     }
 } 
+
