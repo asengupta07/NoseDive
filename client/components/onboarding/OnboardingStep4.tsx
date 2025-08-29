@@ -1,26 +1,38 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { Camera, FileText } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Camera, FileText, Upload, CheckCircle } from "lucide-react";
+import { uploadToS3 } from "@/lib/s3-upload";
 
 interface OnboardingStep4Props {
   profilePic: File | null;
+  profilePicUrl: string | null;
   onProfilePicChange: (file: File | null) => void;
+  onProfilePicUrlChange: (url: string | null) => void;
   onNext: () => void;
   onBack: () => void;
 }
 
 export default function OnboardingStep4({
   profilePic,
+  profilePicUrl,
   onProfilePicChange,
+  onProfilePicUrlChange,
   onNext,
   onBack,
 }: OnboardingStep4Props) {
   const [isDragOver, setIsDragOver] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(profilePicUrl);
+
+  // Update preview when profilePicUrl changes
+  useEffect(() => {
+    setPreviewUrl(profilePicUrl);
+  }, [profilePicUrl]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileSelect = (file: File) => {
+  const handleFileSelect = async (file: File) => {
     if (file && file.type.startsWith("image/")) {
       if (file.size > 5 * 1024 * 1024) {
         // 5MB limit
@@ -28,9 +40,29 @@ export default function OnboardingStep4({
         return;
       }
 
-      onProfilePicChange(file);
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
+      setIsUploading(true);
+      setUploadProgress(0);
+
+      try {
+        // Upload to S3
+        const result = await uploadToS3(file, (progress) => {
+          setUploadProgress(progress);
+        });
+
+        if (result.success && result.fileUrl) {
+          onProfilePicChange(file);
+          onProfilePicUrlChange(result.fileUrl);
+          setPreviewUrl(result.fileUrl);
+        } else {
+          alert(`Upload failed: ${result.error}`);
+        }
+      } catch (error) {
+        console.error("Upload error:", error);
+        alert("Upload failed. Please try again.");
+      } finally {
+        setIsUploading(false);
+        setUploadProgress(0);
+      }
     }
   };
 
@@ -63,6 +95,7 @@ export default function OnboardingStep4({
 
   const handleRemoveImage = () => {
     onProfilePicChange(null);
+    onProfilePicUrlChange(null);
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
@@ -97,7 +130,7 @@ export default function OnboardingStep4({
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Profile Picture Upload */}
           <div className="space-y-4">
-            {!previewUrl ? (
+            {!previewUrl && !profilePicUrl ? (
               <div
                 className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-300 ${
                   isDragOver
@@ -108,6 +141,27 @@ export default function OnboardingStep4({
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
               >
+                {isUploading && (
+                  <div className="absolute inset-0 bg-black/50 backdrop-blur-sm rounded-xl flex items-center justify-center">
+                    <div className="text-center space-y-4">
+                      <div className="w-16 h-16 mx-auto rounded-full bg-purple-500/20 border border-purple-400/30 flex items-center justify-center">
+                        <Upload className="w-8 h-8 text-purple-400 animate-pulse" />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-white font-medium">Uploading...</p>
+                        <div className="w-48 bg-white/20 rounded-full h-2">
+                          <div
+                            className="bg-gradient-to-r from-purple-400 to-purple-600 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </div>
+                        <p className="text-white/60 text-sm">
+                          {uploadProgress}%
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-4">
                   <div className="w-16 h-16 mx-auto rounded-full bg-white/10 flex items-center justify-center">
                     <svg
@@ -154,7 +208,7 @@ export default function OnboardingStep4({
               <div className="space-y-4">
                 <div className="relative w-32 h-32 mx-auto">
                   <img
-                    src={previewUrl}
+                    src={previewUrl || profilePicUrl}
                     alt="Profile preview"
                     className="w-full h-full object-cover rounded-full border-4 border-white/20"
                   />
