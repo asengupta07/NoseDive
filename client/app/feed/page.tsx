@@ -11,12 +11,17 @@ import { Badge } from "@/components/ui/badge"
 import { Heart, MessageCircle, Share, MoreHorizontal, Search, Bell, Settings, Plus, Star, TrendingUp, Bot } from "lucide-react"
 import DarkVeil from "@/components/DarkVeil/DarkVeil"
 import { useUser } from "@/lib/user-context"
+import { createPost, fetchFeed, fetchLeaderboard, toggleReaction, type FeedItem, type LeaderboardRow } from "@/lib/social"
 
 export default function PremiumSocialFeed() {
   const router = useRouter();
   const { user, isInitialized } = useUser();
   const [newPost, setNewPost] = useState("")
   const [isPostFocused, setIsPostFocused] = useState(false)
+  const [items, setItems] = useState<FeedItem[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([])
 
   // Check if user is onboarded
   useEffect(() => {
@@ -25,39 +30,27 @@ export default function PremiumSocialFeed() {
     }
   }, [isInitialized, user, router]);
 
-  const posts = [
-    {
-      id: 1,
-      user: { name: "Alexandra Chen", username: "@alexchen", avatar: "/professional-woman-diverse.png", reputation: 4.8 },
-      content:
-        "Just launched our new premium feature set. The attention to detail in the UI/UX is incredible. Minimalism meets functionality.",
-      timestamp: "2h",
-      likes: 247,
-      comments: 18,
-      image: "/modern-app-interface.png",
-      stars: 12,
-    },
-    {
-      id: 2,
-      user: { name: "Marcus Rodriguez", username: "@marcusr", avatar: "/professional-man.png", reputation: 4.6 },
-      content: "The future of design is in the details. Every pixel matters when you're crafting premium experiences.",
-      timestamp: "4h",
-      likes: 189,
-      comments: 12,
-      stars: 8,
-    },
-    {
-      id: 3,
-      user: { name: "Sophia Kim", username: "@sophiak", avatar: "/stylish-woman.png", reputation: 4.9 },
-      content:
-        "Working on something special. Can't wait to share it with the community. Premium users get early access next week.",
-      timestamp: "6h",
-      likes: 312,
-      comments: 24,
-      image: "/luxury-product-design.png",
-      stars: 15,
-    },
-  ]
+  const loadFeed = async (append = false) => {
+    if (!user?.walletAddress) return;
+    setIsLoading(true)
+    try {
+      const res = await fetchFeed({ walletAddress: user.walletAddress, limit: 20, before: append ? cursor : null })
+      setItems((prev) => append ? [...prev, ...(res.data || [])] : (res.data || []))
+      setCursor((res as any).nextCursor || null)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isInitialized && user?.walletAddress) {
+      loadFeed(false)
+      fetchLeaderboard().then(setLeaderboard).catch(console.error)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isInitialized, user?.walletAddress])
 
   const trendingTopics = [
     { tag: "#PremiumDesign", posts: "2.4k", trend: "+12%" },
@@ -239,7 +232,17 @@ export default function PremiumSocialFeed() {
                         </div>
                         <Button
                           className="bg-gradient-to-r from-purple-400 to-pink-400 hover:from-purple-500 hover:to-pink-500 transition-all text-white"
-                          disabled={!newPost.trim()}
+                          disabled={!newPost.trim() || !user?.walletAddress}
+                          onClick={async () => {
+                            if (!user?.walletAddress || !newPost.trim()) return;
+                            try {
+                              await createPost({ walletAddress: user.walletAddress, contentText: newPost.trim() })
+                              setNewPost("")
+                              await loadFeed(false)
+                            } catch (e) {
+                              console.error(e)
+                            }
+                          }}
                         >
                           <Plus className="w-4 h-4 mr-2" />
                           Post
@@ -251,23 +254,23 @@ export default function PremiumSocialFeed() {
               </Card>
 
               {/* Posts */}
-              {posts.map((post) => (
-                <Card key={post.id} className="bg-white/5 border-white/10 backdrop-blur-xl hover:border-white/20 transition-all duration-300">
+              {items.map((post) => (
+                <Card key={post._id} className="bg-white/5 border-white/10 backdrop-blur-xl hover:border-white/20 transition-all duration-300">
                   <CardContent className="p-6">
                     <div className="flex items-start gap-4">
                       <Avatar className="w-12 h-12 ring-2 ring-white/10">
-                        <AvatarImage src={post.user.avatar || "/placeholder.svg"} />
-                        <AvatarFallback className="bg-white/10 text-white">{post.user.name[0]}</AvatarFallback>
+                        <AvatarImage src={post.author?.profilePicUrl || "/placeholder.svg"} />
+                        <AvatarFallback className="bg-white/10 text-white">{post.author?.handle?.[0] ?? "?"}</AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <h4 className="font-medium text-white">{post.user.name}</h4>
-                          <span className="text-white/50 text-sm">{post.user.username}</span>
+                          <h4 className="font-medium text-white">{post.author?.handle ?? "anonymous"}</h4>
+                          <span className="text-white/50 text-sm">{post.author?.walletAddress?.slice(0,6)}...{post.author?.walletAddress?.slice(-4)}</span>
                           <span className="text-white/50 text-sm">·</span>
-                          <span className="text-white/50 text-sm">{post.timestamp}</span>
+                          <span className="text-white/50 text-sm">{new Date(post.createdAt).toLocaleString()}</span>
                           <div className="flex items-center gap-1 ml-2">
                             <Star className="w-3 h-3 text-yellow-400 fill-current" />
-                            <span className="text-xs text-white/70">{post.user.reputation}</span>
+                            <span className="text-xs text-white/70">--</span>
                           </div>
                           <Badge
                             variant="secondary"
@@ -276,14 +279,10 @@ export default function PremiumSocialFeed() {
                             Premium
                           </Badge>
                         </div>
-                        <p className="text-white/90 mb-4 leading-relaxed">{post.content}</p>
-                        {post.image && (
+                        <p className="text-white/90 mb-4 leading-relaxed">{post.contentText}</p>
+                        {(post as any).image && (
                           <div className="mb-4 rounded-lg overflow-hidden border border-white/10">
-                            <img
-                              src={post.image || "/placeholder.svg"}
-                              alt="Post content"
-                              className="w-full h-auto object-cover"
-                            />
+                            <img src={(post as any).image || "/placeholder.svg"} alt="Post content" className="w-full h-auto object-cover" />
                           </div>
                         )}
                         <div className="flex items-center gap-6 pt-2">
@@ -291,9 +290,15 @@ export default function PremiumSocialFeed() {
                             variant="ghost"
                             size="sm"
                             className="text-white/50 hover:text-purple-400 hover:bg-purple-400/10 transition-all"
+                            onClick={async () => {
+                              try {
+                                const res = await toggleReaction({ walletAddress: user?.walletAddress, postId: post._id, type: "LIKE" })
+                                setItems((prev) => prev.map((p) => p._id === post._id ? { ...p, reactionCount: res.count } : p))
+                              } catch (e) { console.error(e) }
+                            }}
                           >
                             <Heart className="w-4 h-4 mr-2" />
-                            {post.likes}
+                            {post.reactionCount ?? 0}
                           </Button>
                           <Button
                             variant="ghost"
@@ -301,7 +306,7 @@ export default function PremiumSocialFeed() {
                             className="text-white/50 hover:text-purple-400 hover:bg-purple-400/10 transition-all"
                           >
                             <MessageCircle className="w-4 h-4 mr-2" />
-                            {post.comments}
+                            0
                           </Button>
                           <Button
                             variant="ghost"
@@ -313,7 +318,7 @@ export default function PremiumSocialFeed() {
                           </Button>
                           <div className="flex items-center gap-1 ml-auto">
                             <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                            <span className="text-sm text-white/70">{post.stars}</span>
+                            <span className="text-sm text-white/70">--</span>
                           </div>
                           <Button variant="ghost" size="sm" className="text-white/50 hover:text-white">
                             <MoreHorizontal className="w-4 h-4" />
@@ -324,6 +329,16 @@ export default function PremiumSocialFeed() {
                   </CardContent>
                 </Card>
               ))}
+              <div className="py-4 text-center">
+                <Button
+                  variant="outline"
+                  className="border-white/20 hover:bg-white/10 bg-transparent text-white"
+                  disabled={isLoading || !cursor}
+                  onClick={() => loadFeed(true)}
+                >
+                  {isLoading ? "Loading..." : cursor ? "Load more" : "No more"}
+                </Button>
+              </div>
             </div>
 
             {/* Right Sidebar */}
@@ -359,21 +374,24 @@ export default function PremiumSocialFeed() {
 
                 <Card className="bg-white/5 border-white/10 backdrop-blur-xl flex-1 overflow-hidden">
                   <CardHeader className="pb-3">
-                    <h3 className="font-medium text-white">Activity</h3>
+                    <h3 className="font-medium text-white">Reputation Leaderboard</h3>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse" />
-                      <p className="text-sm text-white/70">3 new premium members joined</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse" />
-                      <p className="text-sm text-white/70">5 exclusive posts published</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full animate-pulse" />
-                      <p className="text-sm text-white/70">New feature update available</p>
-                    </div>
+                    {leaderboard.map((row, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition-all">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="w-8 h-8 ring-2 ring-white/10">
+                            <AvatarImage src={row.user?.profilePicUrl || "/placeholder.svg"} />
+                            <AvatarFallback className="bg-white/10 text-white">{row.user?.handle?.[0] ?? "?"}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium text-sm text-white">{row.user?.handle ?? "unknown"}</p>
+                            <p className="text-xs text-white/50">Score: {row.score} · Lv {row.level}</p>
+                          </div>
+                        </div>
+                        <Badge className="bg-yellow-400/20 text-yellow-300 border-yellow-400/30">#{idx + 1}</Badge>
+                      </div>
+                    ))}
                   </CardContent>
                 </Card>
               </div>
