@@ -37,8 +37,11 @@ export default function Navbar() {
             <nav className="flex items-center gap-2">
               <NavLink href="/feed" label="Feed" />
               <NavLink href="/chat" label="Chat" />
-              <NavLink href="/leaderboard" label="Leaderboard" />
+              <NavLink href="/explore" label="Explore" />
+              <NavLink href="/reputation" label="Reputation" />
               <NavLink href="/gigs" label="Gigs" />
+              <NavLink href="/wallet" label="Wallet" />
+              <NavLink href="/leaderboard" label="Leaderboard" />
               <NavLink href="/settings" label="Settings" />
             </nav>
           </div>
@@ -52,7 +55,7 @@ export default function Navbar() {
             >
               <Bot className="w-5 h-5" />
             </Button>
-            <Button variant="ghost" size="icon" className="text-white/70 hover:text-white hover:bg-white/10" aria-label="Notifications">
+            <Button variant="ghost" size="icon" className="text-white/70 hover:text-white hover:bg-white/10" aria-label="Notifications" onClick={() => router.push("/notifications")}>
               <Bell className="w-5 h-5" />
             </Button>
             {user ? (

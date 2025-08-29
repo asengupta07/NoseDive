@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Heart, MessageCircle, Share, MoreHorizontal, Search, Bell, Settings, Plus, Star, TrendingUp, Bot } from "lucide-react"
+import Link from "next/link"
 import DarkVeil from "@/components/DarkVeil/DarkVeil"
 import { useUser } from "@/lib/user-context"
 import { createPost, fetchFeed, fetchLeaderboard, toggleReaction, type FeedItem, type LeaderboardRow } from "@/lib/social"
@@ -203,10 +204,10 @@ export default function PremiumSocialFeed() {
                       </Avatar>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <h4 className="font-medium text-white">{post.author?.handle ?? "anonymous"}</h4>
+                          <Link href={`/profile/${encodeURIComponent(post.author?.handle ?? "unknown")}`} className="font-medium text-white hover:underline">@{post.author?.handle ?? "anonymous"}</Link>
                           <span className="text-white/50 text-sm">{post.author?.walletAddress?.slice(0,6)}...{post.author?.walletAddress?.slice(-4)}</span>
                           <span className="text-white/50 text-sm">·</span>
-                          <span className="text-white/50 text-sm">{new Date(post.createdAt).toLocaleString()}</span>
+                          <Link href={`/posts/${encodeURIComponent(post._id)}`} className="text-white/50 text-sm hover:underline">{new Date(post.createdAt).toLocaleString()}</Link>
                           <div className="flex items-center gap-1 ml-2">
                             <Star className="w-3 h-3 text-yellow-400 fill-current" />
                             <span className="text-xs text-white/70">--</span>
@@ -218,10 +219,26 @@ export default function PremiumSocialFeed() {
                             Premium
                           </Badge>
                         </div>
-                        <p className="text-white/90 mb-4 leading-relaxed">{post.contentText}</p>
+                        <Link href={`/posts/${encodeURIComponent(post._id)}`} className="text-white/90 mb-4 leading-relaxed hover:underline">
+                          {post.contentText}
+                        </Link>
                         {(post as any).image && (
                           <div className="mb-4 rounded-lg overflow-hidden border border-white/10">
                             <img src={(post as any).image || "/placeholder.svg"} alt="Post content" className="w-full h-auto object-cover" />
+                          </div>
+                        )}
+                        {/* Preview reply */}
+                        {(post as any).previewReply && (
+                          <div className="mt-3 ml-6 p-3 rounded-xl border border-white/10 bg-white/5">
+                            <div className="flex items-center gap-2 text-white/80 text-sm">
+                              <Avatar className="w-6 h-6 ring-2 ring-white/10">
+                                <AvatarImage src={(post as any).previewReply.author?.profilePicUrl || "/placeholder.svg"} />
+                                <AvatarFallback className="bg-white/10 text-white">{(post as any).previewReply.author?.handle?.[0] ?? "?"}</AvatarFallback>
+                              </Avatar>
+                              <a href={`/profile/${encodeURIComponent((post as any).previewReply.author?.handle ?? "unknown")}`} className="hover:underline">@{(post as any).previewReply.author?.handle ?? "unknown"}</a>
+                              <span className="text-white/50">· {new Date((post as any).previewReply.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                            <div className="text-white/90 mt-2">{(post as any).previewReply.contentText ?? (post as any).previewReply.contentCid}</div>
                           </div>
                         )}
                         <div className="flex items-center gap-6 pt-2">
@@ -239,14 +256,10 @@ export default function PremiumSocialFeed() {
                             <Heart className="w-4 h-4 mr-2" />
                             {post.reactionCount ?? 0}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-white/50 hover:text-purple-400 hover:bg-purple-400/10 transition-all"
-                          >
+                          <Link href={`/posts/${encodeURIComponent(post._id)}`} className="text-white/50 hover:text-purple-400 hover:bg-purple-400/10 transition-all px-3 py-1.5 rounded-md inline-flex items-center">
                             <MessageCircle className="w-4 h-4 mr-2" />
-                            0
-                          </Button>
+                            Replies
+                          </Link>
                           <Button
                             variant="ghost"
                             size="sm"

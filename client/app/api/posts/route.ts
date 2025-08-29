@@ -39,8 +39,13 @@ export async function GET(request: NextRequest) {
     if (authorFilter) {
       query.authorId = authorFilter;
     }
+    // If explicitly requesting replies for an author we still keep API flexible; otherwise default to roots unless walletAddress provided for profile page
     if (beforeParam) {
       query.createdAt = { $lt: new Date(beforeParam) };
+    }
+    // When neither authorId nor wallet filter is provided, default to roots for general browse/search purposes
+    if (!authorId && !walletAddress) {
+      query.replyToId = null;
     }
 
     const posts = await Post.find(query)

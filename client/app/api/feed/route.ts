@@ -33,11 +33,13 @@ export async function GET(request: NextRequest) {
     if (beforeParam) {
       query.createdAt = { $lt: new Date(beforeParam) };
     }
+    // Show only root posts in the feed (exclude replies)
+    query.replyToId = null;
 
     const posts = await Post.find(query).sort({ createdAt: -1 }).limit(limit).lean();
 
     const postIds = posts.map((p) => p._id);
-    const [authors, media, reactionAgg] = await Promise.all([
+    const [authors, media, reactionAgg, sampleRepliesAgg] = await Promise.all([
       User.find({ _id: { $in: posts.map((p) => p.authorId) } })
         .select("handle profilePicUrl walletAddress")
         .lean(),
@@ -45,6 +47,13 @@ export async function GET(request: NextRequest) {
       Reaction.aggregate([
         { $match: { postId: { $in: postIds } } },
         { $group: { _id: "$postId", count: { $sum: 1 } } },
+      ]),
+      // pick one random reply per root using $rand sorting then group first
+      Post.aggregate([
+        { $match: { replyToId: { $in: postIds } } },
+        { $addFields: { rand: { $rand: {} } } },
+        { $sort: { rand: 1 } },
+        { $group: { _id: "$replyToId", reply: { $first: "$$ROOT" } } },
       ]),
     ]);
 
@@ -56,11 +65,27 @@ export async function GET(request: NextRequest) {
     }
     const reactionMap = new Map(reactionAgg.map((r: any) => [String(r._id), r.count]));
 
+    const replyDocs = (sampleRepliesAgg as any[]).map((g: any) => g.reply);
+    const replyAuthorIds = replyDocs.map((r: any) => String(r.authorId));
+    const replyAuthors = replyAuthorIds.length
+      ? await User.find({ _id: { $in: replyAuthorIds } })
+          .select("handle profilePicUrl walletAddress")
+          .lean()
+      : [];
+    const replyAuthorMap = new Map(replyAuthors.map((a: any) => [String(a._id), a]));
+    const replyByRoot = new Map<string, any>(
+      (sampleRepliesAgg as any[]).map((g: any) => [String(g._id), {
+        ...g.reply,
+        author: replyAuthorMap.get(String(g.reply.authorId)) || null,
+      }])
+    );
+
     const data = posts.map((p) => ({
       ...p,
       author: authorMap.get(String(p.authorId)) || null,
       media: mediaMap.get(String(p._id)) || [],
       reactionCount: reactionMap.get(String(p._id)) || 0,
+      previewReply: replyByRoot.get(String(p._id)) || null,
     }));
 
     return NextResponse.json({ success: true, data, nextCursor: posts.at(-1)?.createdAt ?? null });

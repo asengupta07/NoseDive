@@ -6,6 +6,7 @@ import { User } from "@/lib/models/User";
 import { Post } from "@/lib/models/Post";
 import { UserReputation } from "@/lib/models/UserReputation";
 import { Types } from "mongoose";
+import { Notification, NotificationType } from "@/lib/models/Notification";
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,6 +51,17 @@ export async function POST(request: NextRequest) {
         { $inc: { score: delta }, $setOnInsert: { level: 1 } },
         { upsert: true },
       );
+
+      // Emit notification to post author
+      if (toggledOn) {
+        try {
+          await Notification.create({
+            userId: post.authorId,
+            type: NotificationType.REACTION,
+            data: { postId, actorId },
+          });
+        } catch {}
+      }
     }
 
     const count = await Reaction.countDocuments({ postId: new Types.ObjectId(postId) });

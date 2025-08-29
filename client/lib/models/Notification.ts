@@ -7,6 +7,7 @@ export const NotificationType = {
   REACTION: "REACTION",
   REPOST: "REPOST",
   MESSAGE: "MESSAGE",
+  TIP: "TIP",
 } as const;
 export type NotificationTypeType = typeof NotificationType[keyof typeof NotificationType];
 
