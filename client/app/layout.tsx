@@ -52,7 +52,7 @@ html {
         <UserProvider>
           <Providers>
             <BackgroundLayer />
-            <Navbar />
+            {typeof window !== "undefined" && window.location.pathname === "/" ? null : <Navbar />}
             {children}
           </Providers>
         </UserProvider>

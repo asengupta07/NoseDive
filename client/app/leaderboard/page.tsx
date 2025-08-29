@@ -11,8 +11,8 @@ export default function LeaderboardPage() {
   useEffect(() => { fetchLeaderboard().then(setRows).catch(console.error); }, []);
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-4">
-      <h1 className="text-white text-2xl mb-4">Reputation Leaderboard</h1>
+    <div className="max-w-[100rem] mx-auto px-6 py-8 space-y-6">
+      <h1 className="text-white text-3xl font-light">Reputation Leaderboard</h1>
       {rows.map((row, idx) => (
         <Card key={idx} className="bg-white/5 border-white/10 backdrop-blur-xl hover:border-white/20 transition-all">
           <CardHeader className="pb-2">
