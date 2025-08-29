@@ -227,6 +227,20 @@ export default function PremiumSocialFeed() {
                             <img src={(post as any).image || "/placeholder.svg"} alt="Post content" className="w-full h-auto object-cover" />
                           </div>
                         )}
+                        {/* Preview reply */}
+                        {(post as any).previewReply && (
+                          <div className="mt-3 ml-6 p-3 rounded-xl border border-white/10 bg-white/5">
+                            <div className="flex items-center gap-2 text-white/80 text-sm">
+                              <Avatar className="w-6 h-6 ring-2 ring-white/10">
+                                <AvatarImage src={(post as any).previewReply.author?.profilePicUrl || "/placeholder.svg"} />
+                                <AvatarFallback className="bg-white/10 text-white">{(post as any).previewReply.author?.handle?.[0] ?? "?"}</AvatarFallback>
+                              </Avatar>
+                              <a href={`/profile/${encodeURIComponent((post as any).previewReply.author?.handle ?? "unknown")}`} className="hover:underline">@{(post as any).previewReply.author?.handle ?? "unknown"}</a>
+                              <span className="text-white/50">· {new Date((post as any).previewReply.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                            <div className="text-white/90 mt-2">{(post as any).previewReply.contentText ?? (post as any).previewReply.contentCid}</div>
+                          </div>
+                        )}
                         <div className="flex items-center gap-6 pt-2">
                           <Button
                             variant="ghost"
