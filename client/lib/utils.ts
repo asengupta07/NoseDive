@@ -132,3 +132,19 @@ export function base64ToArrayBuffer(base64: string): ArrayBuffer {
   }
   return bytes.buffer;
 }
+
+// Wallet helpers
+export function shortAddress(address?: string, head = 4, tail = 4) {
+  if (!address) return ""
+  if (address.length <= head + tail + 2) return address
+  return `${address.slice(0, 2 + head)}...${address.slice(-tail)}`
+}
+
+export function formatWeiToEth(value?: bigint, decimals = 18, precision = 4) {
+  if (value === undefined || value === null) return "0"
+  const base = BigInt(10) ** BigInt(decimals)
+  const integer = value / base
+  const fraction = value % base
+  const fractionStr = fraction.toString().padStart(decimals, "0").slice(0, precision)
+  return `${integer.toString()}${precision > 0 ? `.${fractionStr}` : ""}`
+}
