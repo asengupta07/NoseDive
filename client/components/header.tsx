@@ -4,9 +4,11 @@ import { useUser } from "@/lib/user-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LogOut, User } from "lucide-react";
+import { useLogout } from "@/lib/use-logout";
 
 export default function Header() {
-  const { user, setUser } = useUser();
+  const { user } = useUser();
+  const { logout, loading } = useLogout();
   return (
     <header className="relative z-20 flex items-center justify-between p-8">
       {/* Logo */}
@@ -65,8 +67,10 @@ export default function Header() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setUser(null)}
+            onClick={logout}
+            disabled={loading}
             className="text-white/60 hover:text-white hover:bg-white/10"
+            aria-label="Log out"
           >
             <LogOut className="w-4 h-4" />
           </Button>

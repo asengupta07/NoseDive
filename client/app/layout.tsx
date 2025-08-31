@@ -8,6 +8,10 @@ import { UserProvider } from "@/lib/user-context";
 import { Providers } from "./providers";
 import Navbar from "@/components/navbar";
 import BackgroundLayer from "@/components/BackgroundLayer";
+import LogoutSync from "@/components/LogoutSync";
+import NavGate from "@/components/NavGate";
+import WalletSignIn from "@/components/WalletSignIn";
+import AgentKeyGate from "@/components/AgentKeyGate";
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -52,7 +56,10 @@ html {
         <UserProvider>
           <Providers>
             <BackgroundLayer />
-            {typeof window !== "undefined" && window.location.pathname === "/" ? null : <Navbar />}
+            <LogoutSync />
+            <WalletSignIn />
+            <AgentKeyGate />
+            <NavGate />
             {children}
           </Providers>
         </UserProvider>

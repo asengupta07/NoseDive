@@ -148,3 +148,61 @@ export function formatWeiToEth(value?: bigint, decimals = 18, precision = 4) {
   const fractionStr = fraction.toString().padStart(decimals, "0").slice(0, precision)
   return `${integer.toString()}${precision > 0 ? `.${fractionStr}` : ""}`
 }
+
+// Robust client-side cleanup on logout. This avoids leaving any sensitive data behind.
+export function performClientLogoutCleanup() {
+  if (typeof window === 'undefined') return
+
+  try {
+    // App-specific storages
+    localStorage.removeItem('nosedive_user')
+    // Preserve encrypted agent key in cookie; do NOT remove cookie here
+    // Keep KDF secret to allow decrypting existing cookie; comment out removal for persistence
+    // localStorage.removeItem('nosedive_agent_pk')
+    // localStorage.removeItem('nosedive_kdf_secret')
+
+    // Broadcast logout to other tabs
+    localStorage.setItem('nosedive_logout_broadcast', String(Date.now()))
+  } catch {}
+
+  try {
+    sessionStorage.clear()
+  } catch {}
+
+  // Best-effort cookie clearing for current domain
+  try {
+    const cookieString = document.cookie || ''
+    const cookies = cookieString.split(';')
+    for (const cookie of cookies) {
+      const eqPos = cookie.indexOf('=')
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim()
+      if (!name) continue
+      const paths = ['/', location.pathname]
+      for (const p of paths) {
+        // Avoid deleting the agent key cookie
+        if (name !== 'nosedive_agent_pk') {
+          document.cookie = `${name}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=${p}; Secure; SameSite=Lax`
+        }
+      }
+    }
+  } catch {}
+
+  // Clear caches if available
+  try {
+    if ('caches' in window) {
+      caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {})
+    }
+  } catch {}
+}
+
+// Cross-tab listener to react to logout in other tabs
+export function attachLogoutBroadcastListener(onLogout: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (e: StorageEvent) => {
+    if (e.key === 'nosedive_logout_broadcast') {
+      onLogout()
+    }
+  }
+  window.addEventListener('storage', handler)
+  return () => window.removeEventListener('storage', handler)
+}

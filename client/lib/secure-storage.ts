@@ -76,15 +76,45 @@ export async function decryptPrivateKey(cipherBase64: string, ivBase64: string, 
   return new TextDecoder().decode(plainBuffer);
 }
 
+// Cookie helpers (client-side)
+function setCookie(name: string, value: string, days = 3650) { // ~10 years
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  document.cookie = `${name}=${encodeURIComponent(value)}; Expires=${expires}; Path=/; Secure; SameSite=Lax`;
+}
+
+function getCookie(name: string): string | null {
+  const cookies = document.cookie ? document.cookie.split('; ') : [];
+  for (const cookie of cookies) {
+    const [k, v] = cookie.split('=');
+    if (k === name) return decodeURIComponent(v || '');
+  }
+  return null;
+}
+
 export async function saveAgentPrivateKeyLocally(privateKey: string, saltBase64: string) {
   const { cipherBase64, ivBase64 } = await encryptPrivateKey(privateKey, saltBase64);
-  const w = getWindow();
-  w.localStorage.setItem(AGENT_PK_STORAGE_KEY, JSON.stringify({ cipherBase64, ivBase64 }));
+  const payload = JSON.stringify({ cipherBase64, ivBase64 });
+  // Persist in cookie to survive app logout flows
+  setCookie(AGENT_PK_STORAGE_KEY, payload);
+  // Keep a copy in localStorage for backward compatibility
+  try { getWindow().localStorage.setItem(AGENT_PK_STORAGE_KEY, payload); } catch {}
 }
 
 export async function loadAgentPrivateKeyLocally(saltBase64: string): Promise<string | null> {
   const w = getWindow();
-  const stored = w.localStorage.getItem(AGENT_PK_STORAGE_KEY);
+  // Prefer cookie
+  let stored = null as string | null;
+  try { stored = getCookie(AGENT_PK_STORAGE_KEY); } catch {}
+  // Migrate from localStorage if cookie missing
+  if (!stored) {
+    try {
+      const ls = w.localStorage.getItem(AGENT_PK_STORAGE_KEY);
+      if (ls) {
+        stored = ls;
+        setCookie(AGENT_PK_STORAGE_KEY, ls);
+      }
+    } catch {}
+  }
   if (!stored) return null;
   try {
     const { cipherBase64, ivBase64 } = JSON.parse(stored) as { cipherBase64: string; ivBase64: string };
