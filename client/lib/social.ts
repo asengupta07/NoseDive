@@ -22,7 +22,7 @@ export interface FeedItem {
 
 export async function fetchFeed(params: { walletAddress?: string; limit?: number; before?: string | null }) {
   const url = new URL("/api/feed", window.location.origin);
-  if (params.walletAddress) url.searchParams.set("walletAddress", params.walletAddress);
+  // walletAddress no longer needed for public feed
   if (params.limit) url.searchParams.set("limit", String(params.limit));
   if (params.before) url.searchParams.set("before", params.before);
   const res = await fetch(url.toString(), { cache: "no-store" });

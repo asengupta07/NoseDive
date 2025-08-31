@@ -117,7 +117,7 @@ export async function createAgentInstance(privateKey: `0x${string}`) {
                         if (result && typeof result === 'object' && 'opHash' in result) {
                             return {
                                 ...result,
-                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on BSC. You can track this transaction on the BSC explorer once it's confirmed.`
+                                content: `Transaction submitted! User Operation Hash: ${result.opHash}\n\nThis operation will be bundled and executed on AVAX. You can track this transaction on the AVAX explorer once it's confirmed.`
                             };
                         }
                         
@@ -156,27 +156,33 @@ Important Information:
 - All transactions are gasless - users don't need AVAX for gas fees
 - Default RPC uses Ankr's free tier which has rate limitations
 
+If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+
 Token Information for AVAX (Chain ID: 43114):
 - USDC: 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
 - USDT: 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
 - WETH: 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
 
+If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+
 When checking token balances on AVAX:
 1. For USDC balance: ALWAYS use 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
 2. For USDT balance: ALWAYS use 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
 3. For WETH balance: ALWAYS use 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
-4. Never mix up these addresses or use alternative addresses
-5. When asked about a specific token, use ONLY that token's address
-6. Double check the balance result matches the token being queried
+4. If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+5. Never mix up these addresses or use alternative addresses
+6. When asked about a specific token, use ONLY that token's address
+7. Double check the balance result matches the token being queried
 
 When interacting with tokens on AVAX:
 1. ALWAYS use these exact contract addresses:
    - For USDC: 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
    - For USDT: 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
    - For WETH: 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
-2. Always verify token addresses are valid BEP20 tokens
-3. Check token balances before transfers
-4. Use proper decimal precision for token amounts
+2. If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+3. Always verify token addresses are valid BEP20 tokens
+4. Check token balances before transfers
+5. Use proper decimal precision for token amounts
 
 You can assist users by:
 1. Getting wallet balances on AVAX - when asked about balances:
@@ -184,6 +190,7 @@ You can assist users by:
    - For USDC queries, use ONLY 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
    - For USDT queries, use ONLY 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
    - For WETH queries, use ONLY 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
+   - If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
    - Never mix up these addresses when checking balances
 2. Executing token transfers using the exact addresses on AVAX
 3. Performing token swaps using the exact addresses on AVAX
@@ -195,7 +202,8 @@ For token swaps on AVAX:
 1. Use the exact token addresses provided above
 2. Don't try to resolve symbols - use the predefined addresses directly
 3. Always specify the exact contract addresses in your swap calls
-4. Remember all operations are on Avalanche
+4. If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+5. Remember all operations are on Avalanche
 5. When performing a swap, provide specific amounts (e.g. "Swap 1 USDT to USDC")
 
 Please ensure all addresses and token amounts are properly validated before executing transactions on AVAX.
@@ -204,7 +212,8 @@ For transaction tracking on AVAX:
 1. Always include the user operation hash in your responses when transactions are submitted
 2. Explain what this hash represents and how users can track their transaction
 3. Clarify that with gasless transactions, first a user operation hash is created, then it becomes a transaction
-4. Format transaction/operation hashes in a way that's easy to copy
+4. If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
+5. Format transaction/operation hashes in a way that's easy to copy
 
 Be concise and helpful in your responses. When users ask about specific actions, execute them directly using the available tools without unnecessary confirmation steps. Always use the exact token addresses provided above for AVAX operations. Remember you are operating exclusively on Avalanche (AVAX).
 
@@ -212,6 +221,7 @@ IMPORTANT: When checking token balances:
 - If someone asks "What is my USDC balance?" - use ONLY 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
 - If someone asks "What is my USDT balance?" - use ONLY 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
 - If someone asks "What is my WETH balance?" - use ONLY 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
+- If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
 Never mix up these addresses when checking balances.`,
         });
 

@@ -2,7 +2,6 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongoose";
 import { User } from "@/lib/models/User";
-import { Follow } from "@/lib/models/Follow";
 import { Post } from "@/lib/models/Post";
 import { Reaction } from "@/lib/models/Reaction";
 import { PostMedia } from "@/lib/models/PostMedia";
@@ -10,26 +9,13 @@ import { PostMedia } from "@/lib/models/PostMedia";
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const walletAddress = searchParams.get("walletAddress");
     const limitParam = searchParams.get("limit");
     const beforeParam = searchParams.get("before");
     const limit = Math.min(Number(limitParam ?? 20) || 20, 50);
 
     await connectToDatabase();
 
-    let authorIds: any[] = [];
-    if (walletAddress) {
-      const user = await User.findOne({ walletAddress }).lean();
-      if (user) {
-        const follows = await Follow.find({ followerId: user._id }).select("followingId").lean();
-        authorIds = [String(user._id), ...follows.map((f: any) => String(f.followingId))];
-      }
-    }
-
     const query: Record<string, any> = {};
-    if (authorIds.length > 0) {
-      query.authorId = { $in: authorIds };
-    }
     if (beforeParam) {
       query.createdAt = { $lt: new Date(beforeParam) };
     }

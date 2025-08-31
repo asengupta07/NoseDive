@@ -24,18 +24,12 @@ export default function PremiumSocialFeed() {
   const [cursor, setCursor] = useState<string | null>(null)
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([])
 
-  // Check if user is onboarded
-  useEffect(() => {
-    if (isInitialized && !user?.isOnboarded) {
-      router.push('/onboarding');
-    }
-  }, [isInitialized, user, router]);
+  // Feed should be visible to everyone; no onboarding gate
 
   const loadFeed = async (append = false) => {
-    if (!user?.walletAddress) return;
     setIsLoading(true)
     try {
-      const res = await fetchFeed({ walletAddress: user.walletAddress, limit: 20, before: append ? cursor : null })
+      const res = await fetchFeed({ limit: 20, before: append ? cursor : null })
       setItems((prev) => append ? [...prev, ...(res.data || [])] : (res.data || []))
       setCursor((res as any).nextCursor || null)
     } catch (e) {
@@ -46,12 +40,12 @@ export default function PremiumSocialFeed() {
   }
 
   useEffect(() => {
-    if (isInitialized && user?.walletAddress) {
+    if (isInitialized) {
       loadFeed(false)
       fetchLeaderboard().then(setLeaderboard).catch(console.error)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInitialized, user?.walletAddress])
+  }, [isInitialized])
 
   const trendingTopics = [
     { tag: "#PremiumDesign", posts: "2.4k", trend: "+12%" },
