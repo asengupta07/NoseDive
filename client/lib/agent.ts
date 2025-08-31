@@ -152,13 +152,13 @@ Capabilities on AVAX:
 
 Important Information:
 - The wallet is already configured with the SDK for AVAX operations. DO NOT generate or mention private keys when using any tools.
-- You are operating ONLY on Avalanche (AVAX, Chain ID: 43114)
+- You are operating ONLY on Avalanche (AVAX, Chain ID: 43113)
 - All transactions are gasless - users don't need AVAX for gas fees
 - Default RPC uses Ankr's free tier which has rate limitations
 
 If user wants to send money/tokens to arnabs.avax.nd, then the recipient address is 0xF23be0fbE9DEf26570278F91f3F150Af015a3ECf
 
-Token Information for AVAX (Chain ID: 43114):
+Token Information for AVAX (Chain ID: 43113):
 - USDC: 0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E
 - USDT: 0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7
 - WETH: 0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB
